@@ -120,3 +120,49 @@ Engineering practice (*Software Engineering at Google*)
 
 Data (*Designing Data-Intensive Applications*)
 - [ ] When orders are added, save each order and its lines in one transaction (ch. 7)
+
+## Basics for every project
+
+This is the standard to reach, not a list of what is already done.
+
+**Design**
+- [ ] One design system: colors, fonts, spacing and buttons
+- [ ] Clear visual hierarchy; no generic templates, heavy gradients, glows or glass effects
+- [ ] Real, on-brand images and a few calm micro-interactions
+- [ ] Works on phones with no sideways scrolling
+
+**Accessibility**
+- [ ] Labels on form fields and clear button names
+- [ ] Keyboard use, visible focus, good contrast and alt text
+
+**Content**
+- [ ] Say what you sell, with one clear action per page
+- [ ] Only true numbers, reviews and claims
+
+**Legal (check local law)**
+- [ ] Privacy policy, terms and business details
+- [ ] Cookie and refund policies where needed
+- [ ] Collect only necessary data; use only images you have rights to
+
+**Launch**
+- [ ] Page titles, descriptions, preview image, favicon, sitemap and robots.txt
+- [ ] Custom 404 page, no broken links, compressed images, speed checked
+- [ ] HTTPS, spam protection and analytics with consent where required
+
+**Useful sites:** watermelon.sh (components), supahero.io (hero ideas), designspells.com (details)
+
+## Missing from the backend
+
+- [ ] CI that runs tests and the dependency audit
+- [ ] Password reset and email sending
+- [ ] Email verification (registration reveals whether an email exists)
+- [ ] Two-factor login
+- [ ] HTTPS redirect and security headers for the web page
+- [ ] Correct proxy setting for rate limits, and a production start command
+- [ ] Automatic backups and a tested restore
+- [ ] Error monitoring and downtime alerts
+- [ ] Rollback plan
+- [ ] Central error handling
+- [ ] Items database code moved into a service
+- [ ] Ownership checks, once users have their own records
+- [ ] Payments, uploads, caching and background jobs, when a project needs them
