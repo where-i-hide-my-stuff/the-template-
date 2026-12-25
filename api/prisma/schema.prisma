@@ -26,5 +26,6 @@ model User {
   password  String
   role      Role     @default(CUSTOMER)
   tokenVersion Int @default(0)
+  disabled Boolean @default(false)
   createdAt DateTime @default(now())
 }

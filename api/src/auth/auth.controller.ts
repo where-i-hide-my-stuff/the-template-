@@ -1,9 +1,8 @@
-import { Body, Controller, Get, HttpCode, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { IsByteLength, IsEmail, MinLength } from 'class-validator';
+import { IsByteLength, IsEmail, IsString, MinLength } from 'class-validator';
 import type { CookieOptions, Request, Response } from 'express';
-import { Public, Roles } from './auth.guard';
-import { Page } from '../common/page';
+import { Public } from './auth.guard';
 import { AuthService } from './auth.service';
 
 class Credentials {
@@ -13,6 +12,16 @@ class Credentials {
   @MinLength(8)
   @IsByteLength(0, 72) // bcrypt ignores anything after 72 bytes
   password: string;
+}
+
+class PasswordChange {
+  @IsString()
+  @IsByteLength(0, 72)
+  currentPassword: string;
+
+  @MinLength(8)
+  @IsByteLength(0, 72)
+  newPassword: string;
 }
 
 const cookie: CookieOptions = { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV !== 'development' };
@@ -53,9 +62,18 @@ export class AuthController {
     return req.user;
   }
 
-  @Get('users')
-  @Roles('ADMIN')
-  users(@Query() { page, limit }: Page) {
-    return this.auth.users(page, limit);
+  @Post('password')
+  @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  async password(
+    @Req() req: Request & { user: { id: number } },
+    @Body() { currentPassword, newPassword }: PasswordChange,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    // Other devices are signed out; this one gets a fresh cookie
+    const token = await this.auth.changePassword(req.user.id, currentPassword, newPassword);
+    res.cookie('token', token, { ...cookie, maxAge: 86_400_000 });
+    return { ok: true };
   }
 }

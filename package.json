@@ -9,6 +9,8 @@
     "dev": "concurrently \"npm run dev -w api\" \"npm run dev -w web\"",
     "build": "npm run build -w api && npm run build -w web",
     "db:up": "docker compose up -d",
+    "db:backup": "node scripts/backup.js",
+    "db:restore": "node scripts/restore.js",
     "db:setup": "npm run db:setup -w api",
     "start": "node --env-file-if-exists=.env api/dist/main.js",
     "test": "npm test -w api"
