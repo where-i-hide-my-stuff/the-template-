@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsInt, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 
@@ -6,17 +7,20 @@ export class ItemInput {
   @IsString()
   @MinLength(1)
   @MaxLength(100)
+  @ApiProperty()
   name: string;
 
   @IsInt()
   @Min(0)
   @Max(100_000_000)
+  @ApiProperty()
   priceCents: number;
 }
 
 export class ItemEdit extends ItemInput {
   @IsInt()
   @Min(0)
+  @ApiProperty()
   version: number;
 }
 
@@ -26,5 +30,6 @@ export class IdParam {
   @IsInt()
   @Min(1)
   @Max(2147483647)
+  @ApiProperty()
   id: number;
 }

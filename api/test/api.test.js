@@ -272,6 +272,13 @@ test('rate limits: login, and every other route', async () => {
   assert.equal((await call('health', { headers: from('10.9.0.2') })).status, 200);
 });
 
+test('the API documentation lists routes and input fields', async () => {
+  const doc = await (await call('docs-json')).json();
+  assert.ok(doc.paths['/api/orders']);
+  assert.ok(doc.components.schemas.Credentials.properties.email);
+  assert.ok(doc.components.schemas.OrderInput.properties.lines);
+});
+
 test('health and security headers', async () => {
   const res = await call('health');
   assert.equal(res.status, 200);
