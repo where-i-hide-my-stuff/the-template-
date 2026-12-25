@@ -3,7 +3,9 @@ const { execSync } = require('node:child_process');
 
 try {
   process.loadEnvFile('../.env');
-} catch {}
+} catch {
+  // No .env file: the settings come from the environment
+}
 
 let testUrl = process.env.TEST_DATABASE_URL;
 if (!testUrl) {

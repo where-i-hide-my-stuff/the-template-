@@ -13,7 +13,12 @@ export class UsersService {
   constructor(private db: PrismaService) {}
 
   async list({ page, limit }: Page) {
-    const rows = await this.db.user.findMany({ select: fields, orderBy: { id: 'asc' }, skip: (page - 1) * limit, take: limit + 1 });
+    const rows = await this.db.user.findMany({
+      select: fields,
+      orderBy: { id: 'asc' },
+      skip: (page - 1) * limit,
+      take: limit + 1,
+    });
     return { items: rows.slice(0, limit), hasMore: rows.length > limit };
   }
 

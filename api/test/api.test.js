@@ -22,7 +22,8 @@ let ips = 0;
 
 before(async () => {
   app = await require('../dist/app').createApp();
-  app.get(require('../dist/mail/mail.service').MailService).send = (to, subject, text) => mails.push({ to, subject, text });
+  app.get(require('../dist/mail/mail.service').MailService).send = (to, subject, text) =>
+    mails.push({ to, subject, text });
   await app.listen(0, '127.0.0.1');
   url = (await app.getUrl()) + '/api/';
 });
@@ -68,7 +69,9 @@ test('register, login, roles, logout', async () => {
   assert.equal((await call('items', { cookie, body: item })).status, 403);
 
   // Roles are read from the database, so promoting applies at once
-  await app.get(require('../dist/database/prisma.service').PrismaService).user.update({ where: { email }, data: { role: 'ADMIN' } });
+  await app
+    .get(require('../dist/database/prisma.service').PrismaService)
+    .user.update({ where: { email }, data: { role: 'ADMIN' } });
   const made = await (await call('items', { cookie, body: item })).json();
   assert.equal((await call('items', { cookie, body: { ...item, name: '   ' } })).status, 400);
   const edit = { ...item, priceCents: 300, version: made.version };
@@ -97,7 +100,9 @@ const cookieOf = (res) => res.headers.get('set-cookie').split(';')[0];
 async function makeUser(name, role) {
   const who = `${name}-${Date.now()}@example.com`;
   const { hash } = require('bcryptjs');
-  const user = await db().user.create({ data: { email: who, password: await hash(password, 4), role, emailVerified: true } });
+  const user = await db().user.create({
+    data: { email: who, password: await hash(password, 4), role, emailVerified: true },
+  });
   const token = await app.get(require('@nestjs/jwt').JwtService).signAsync({ sub: user.id, v: 0 });
   return { id: user.id, email: who, cookie: `token=${token}` };
 }
@@ -150,7 +155,11 @@ test('every error has the same shape', async () => {
   assert.ok(bad.errors.length > 0);
   const missing = await (await call('nope')).json();
   assert.equal(missing.code, 'NOT_FOUND');
-  const broken = await fetch(url + 'auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{' });
+  const broken = await fetch(url + 'auth/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{',
+  });
   assert.equal(broken.status, 400);
   assert.equal((await broken.json()).code, 'BAD_REQUEST');
 });
@@ -194,8 +203,24 @@ test('orders: owners only, server prices, all or nothing', async () => {
 
   assert.equal((await order([])).status, 400);
   assert.equal((await order([{ itemId: item.id, quantity: 1, priceCents: 1 }])).status, 400);
-  assert.equal((await order([{ itemId: item.id, quantity: 1 }, { itemId: item.id, quantity: 1 }])).status, 400);
-  assert.equal((await order([{ itemId: item.id, quantity: 1 }, { itemId: 2147483647, quantity: 1 }])).status, 400);
+  assert.equal(
+    (
+      await order([
+        { itemId: item.id, quantity: 1 },
+        { itemId: item.id, quantity: 1 },
+      ])
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await order([
+        { itemId: item.id, quantity: 1 },
+        { itemId: 2147483647, quantity: 1 },
+      ])
+    ).status,
+    400,
+  );
   assert.equal(await db().order.count({ where: { userId: anna.id } }), 0);
 
   const created = await order([{ itemId: item.id, quantity: 3 }]);
@@ -208,7 +233,8 @@ test('orders: owners only, server prices, all or nothing', async () => {
   assert.equal((await (await call('orders', { cookie: ben.cookie })).json()).items.length, 0);
   assert.equal((await call(`orders/${id}`, { cookie: staff.cookie })).status, 200);
 
-  const setStatus = (status, cookie = staff.cookie) => call(`orders/${id}`, { method: 'PATCH', cookie, body: { status } });
+  const setStatus = (status, cookie = staff.cookie) =>
+    call(`orders/${id}`, { method: 'PATCH', cookie, body: { status } });
   assert.equal((await setStatus('PAID', anna.cookie)).status, 403);
   assert.equal((await setStatus('PAID')).status, 200);
   assert.equal((await setStatus('PAID')).status, 409);

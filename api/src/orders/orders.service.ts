@@ -42,7 +42,10 @@ export class OrdersService {
       });
       const totalCents = orderTotal(data);
       if (totalCents > 2147483647) throw new BadRequestException('The order total is too large');
-      return tx.order.create({ data: { userId: user.id, totalCents, lines: { create: data } }, include: { lines: true } });
+      return tx.order.create({
+        data: { userId: user.id, totalCents, lines: { create: data } },
+        include: { lines: true },
+      });
     });
   }
 

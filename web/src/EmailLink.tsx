@@ -21,9 +21,14 @@ export function EmailLink({ type, token, onDone }: Props) {
     <main>
       <h1>{verify ? 'Confirm your email' : 'Choose a new password'}</h1>
       <form onSubmit={submit}>
-        <input name="password" type="password" minLength={8} required
+        <input
+          name="password"
+          type="password"
+          minLength={8}
+          required
           placeholder={verify ? 'Your password' : 'New password (8+ characters)'}
-          autoComplete={verify ? 'current-password' : 'new-password'} />
+          autoComplete={verify ? 'current-password' : 'new-password'}
+        />
         <button>{verify ? 'Confirm' : 'Save password'}</button>
       </form>
       {error && <p role="alert">{error}</p>}

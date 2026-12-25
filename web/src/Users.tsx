@@ -18,6 +18,8 @@ export function Users({ myEmail }: { myEmail: string }) {
 
   useEffect(() => {
     load().catch(show);
+    // Runs on first show and on page change only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
   function change(id: number, changes: Partial<Pick<Row, 'role' | 'disabled'>>) {
@@ -36,8 +38,11 @@ export function Users({ myEmail }: { myEmail: string }) {
               <em>(you)</em>
             ) : (
               <>
-                <select aria-label={`Role of ${user.email}`} value={user.role}
-                  onChange={(e) => change(user.id, { role: e.target.value as Row['role'] })}>
+                <select
+                  aria-label={`Role of ${user.email}`}
+                  value={user.role}
+                  onChange={(e) => change(user.id, { role: e.target.value as Row['role'] })}
+                >
                   <option>ADMIN</option>
                   <option>STAFF</option>
                   <option>CUSTOMER</option>

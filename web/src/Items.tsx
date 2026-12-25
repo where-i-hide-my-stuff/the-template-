@@ -22,6 +22,8 @@ export function Items({ canEdit }: { canEdit: boolean }) {
 
   useEffect(() => {
     run(Promise.resolve());
+    // Runs on first show only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function save(e: FormEvent<HTMLFormElement>) {
@@ -32,7 +34,12 @@ export function Items({ canEdit }: { canEdit: boolean }) {
     const request = editing
       ? api(`items/${editing.id}`, 'PATCH', { ...item, version: editing.version })
       : api('items', 'POST', item);
-    run(request.then(() => { form.reset(); setEditing(null); }));
+    run(
+      request.then(() => {
+        form.reset();
+        setEditing(null);
+      }),
+    );
   }
 
   return (
@@ -46,7 +53,9 @@ export function Items({ canEdit }: { canEdit: boolean }) {
               <>
                 {' '}
                 <button onClick={() => setEditing(item)}>Edit</button>
-                <button onClick={() => confirm(`Delete ${item.name}?`) && run(api(`items/${item.id}`, 'DELETE'))}>Delete</button>
+                <button onClick={() => confirm(`Delete ${item.name}?`) && run(api(`items/${item.id}`, 'DELETE'))}>
+                  Delete
+                </button>
               </>
             )}
           </li>
@@ -55,8 +64,15 @@ export function Items({ canEdit }: { canEdit: boolean }) {
       {canEdit && (
         <form key={editing?.id ?? 'new'} onSubmit={save}>
           <input name="name" placeholder="Name" maxLength={100} required defaultValue={editing?.name} />
-          <input name="price" type="number" step="0.01" min="0" placeholder="Price" required
-            defaultValue={editing ? editing.priceCents / 100 : ''} />
+          <input
+            name="price"
+            type="number"
+            step="0.01"
+            min="0"
+            placeholder="Price"
+            required
+            defaultValue={editing ? editing.priceCents / 100 : ''}
+          />
           <button>{editing ? 'Save' : 'Add item'}</button>
         </form>
       )}

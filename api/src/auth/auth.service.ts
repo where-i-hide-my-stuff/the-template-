@@ -15,7 +15,11 @@ const badLink = () => new BadRequestException('This link is invalid or has expir
 export class AuthService {
   private log = new Logger('Auth');
 
-  constructor(private db: PrismaService, private jwt: JwtService, private mail: MailService) {}
+  constructor(
+    private db: PrismaService,
+    private jwt: JwtService,
+    private mail: MailService,
+  ) {}
 
   // Answers the same whether or not the email is taken, so nobody can find out who has an account
   async register(email: string, password: string) {
@@ -82,7 +86,11 @@ export class AuthService {
 
   private async sendVerification(user: { id: number; email: string }) {
     const link = await this.createLink(user.id, 'VERIFY_EMAIL', 'verify', 24);
-    this.mail.send(user.email, 'Confirm your email', `Open this link to activate your account (works for 24 hours):\n${link}`);
+    this.mail.send(
+      user.email,
+      'Confirm your email',
+      `Open this link to activate your account (works for 24 hours):\n${link}`,
+    );
   }
 
   private async createLink(userId: number, type: TokenType, name: string, hours: number) {
@@ -122,7 +130,8 @@ export class AuthService {
   async changePassword(id: number, currentPassword: string, newPassword: string) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id } });
     // 400, not 401: the person is signed in, only the typed password is wrong
-    if (!(await compare(currentPassword, user.password))) throw new BadRequestException('Current password is incorrect');
+    if (!(await compare(currentPassword, user.password)))
+      throw new BadRequestException('Current password is incorrect');
     const updated = await this.db.user.update({
       where: { id },
       data: { password: await hash(newPassword, 12), tokenVersion: { increment: 1 } },
