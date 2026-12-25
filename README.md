@@ -100,3 +100,23 @@ Later ideas
 - [ ] Payments
 - [ ] Appointment booking
 - [ ] Multiple branches
+
+## Gaps from a book review
+
+Not covered by the roadmap above, or only partly. Chapter numbers show where to read more.
+
+API design (*Designing Web APIs*)
+- [ ] Machine-readable error codes, so the frontend does not match on message text (ch. 4)
+- [ ] API versioning, for example `/api/v1`, and a rule for breaking changes (ch. 7)
+- [ ] Rate limits beyond register and login; other routes have none (ch. 6)
+- [ ] List responses that say whether more pages exist, and paging in the Items screen, which shows only the first 100 (ch. 6)
+- [ ] API documentation with request bodies, responses and errors (ch. 9)
+
+Engineering practice (*Software Engineering at Google*)
+- [ ] Style rules enforced by a linter and formatter (ch. 8)
+- [ ] A short code review checklist for changes (ch. 9)
+- [ ] Unit tests and a rate limit test, alongside the API tests (ch. 11-12)
+- [ ] A routine for updating dependencies (ch. 21)
+
+Data (*Designing Data-Intensive Applications*)
+- [ ] When orders are added, save each order and its lines in one transaction (ch. 7)
