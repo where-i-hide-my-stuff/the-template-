@@ -1,24 +1,11 @@
 # Business Template
 
-A starting point for business web apps (shops, restaurants, repair shops, small services).
-It provides login and user roles, so a new project starts from a working base.
+A base for business web apps (shops, restaurants, repair shops, small services).
+The goal: the backend is ready to reuse, and each new project mainly needs its own
+frontend and business features.
 
-## Stack
-
-| Part | Tools |
-|---|---|
-| Frontend | React, TypeScript, Vite |
-| Backend | NestJS on Node.js, REST API |
-| Database | PostgreSQL 17, Prisma |
-| Tooling | npm workspaces, Docker Compose, Node test runner |
-
-## What works today
-
-- Register, sign in and sign out (logout cancels the token)
-- Roles: ADMIN, STAFF, CUSTOMER (STAFF has no permissions of its own yet)
-- Admin-only, paginated user list (API only, no screen yet)
-- Input validation, rate limiting, security headers, CSRF checks
-- Health check and API tests
+**Stack:** React, TypeScript and Vite · NestJS REST API · PostgreSQL 17 and Prisma ·
+npm workspaces, Docker Compose, Node test runner
 
 ## Getting started
 
@@ -27,40 +14,84 @@ Needs Node 22 or newer and Docker.
     npm ci
     copy .env.example .env      (Linux/macOS: cp)
 
-In `.env`, set `JWT_SECRET` (32+ random characters) and `ADMIN_PASSWORD` (12+ characters).
+In `.env`, set `JWT_SECRET` (32+ random characters), `ADMIN_EMAIL` and
+`ADMIN_PASSWORD` (12+ characters).
 
     npm run db:up
     npm run db:setup
     npm run dev
 
-Open http://localhost:5173.
+Open http://localhost:5173. If port 5432 is taken, change it in both
+`docker-compose.yml` and `DATABASE_URL`.
 
 For a new project offline, copy the folder without `node_modules` and run `npm ci --offline`.
-The packages and the database image must have been downloaded once before.
+The packages and database image must have been downloaded once before.
 
-## API
+## Done (in the code now)
+
+**Accounts and access**
+- [x] Register, sign in, sign out (logout cancels the token)
+- [x] Roles ADMIN, STAFF, CUSTOMER, checked on the server
+- [x] Every route needs sign-in unless marked `@Public()`
+- [x] Admin-only paginated user list (API only, no screen)
+
+**Security**
+- [x] Password hashing (bcrypt, 72-byte limit) and secure login cookie
+- [x] Input validation, unknown fields rejected, CSRF checks
+- [x] Security headers on the API
+- [x] Rate limits on register and login
+
+**Data and examples**
+- [x] Database migrations, first-admin setup, health check
+- [x] Items: list, create, edit, delete, with protection against overwriting edits
+- [x] API tests, with a separate test database required
+- [x] Basic sign-in and login logs
 
 | Route | Access |
 |---|---|
-| `POST /api/auth/register` | Anyone |
-| `POST /api/auth/login` | Anyone |
+| `POST /api/auth/register`, `/api/auth/login` | Anyone |
 | `POST /api/auth/logout` | Signed in |
 | `GET /api/auth/me` | Signed in |
 | `GET /api/auth/users?page=1&limit=20` | Admin |
 | `GET /api/health` | Anyone |
 | `GET /api/items?page=1&limit=20` | Signed in |
-| `POST /api/items` | Admin, staff |
-| `PATCH /api/items/:id` | Admin, staff |
-| `DELETE /api/items/:id` | Admin, staff |
+| `POST /api/items`, `PATCH` and `DELETE /api/items/:id` | Admin, staff |
+
+## Not done (backend)
+
+**Accounts**
+- [ ] Email verification (until then, registration reveals whether an email exists)
+- [ ] Email sending and password reset
+- [ ] Password change and account deletion
+- [ ] Admin changes roles and disables users
+- [ ] Two-factor login and backup codes
+- [ ] Data export
+
+**Security and structure**
+- [ ] Rate limits on the other routes
+- [ ] Items database code moved into a service
+- [ ] Production start command, `PORT` and proxy setting
+- [ ] Central error handling with error codes
+- [ ] Request logging with request IDs, and an audit log
+- [ ] Database timeouts
+- [ ] Secret rotation notes
+- [ ] List responses that say whether more pages exist
+- [ ] `GET /api/items/:id`, and `PATCH` returning the updated item
+- [ ] API documentation and versioning
+
+**Quality**
+- [ ] CI for build, tests and dependency audit
+- [ ] Linter and formatter
+- [ ] Unit tests and more API tests, including rate limits
+- [ ] Code review checklist and a dependency update routine
+- [ ] Secret scan (Gitleaks), code scan (Semgrep) and a threat model
 
 ## Adding a feature
 
 Copy the items example: a model in `schema.prisma` and a migration, `api/src/items.ts`
 (register the controller in `app.ts`), `web/src/Items.tsx` and a test.
-Every route requires sign-in unless marked `@Public()`. Limit a route or a whole
-controller with `@Roles(...)`.
-
-## Project layout
+Limit a route or a controller with `@Roles(...)`. When users own records, check
+ownership on every read and change.
 
     api/src        backend code
     api/prisma     database schema and migrations
@@ -69,100 +100,46 @@ controller with `@Roles(...)`.
 
 ## Tests
 
-Use a separate test database, with migrations applied:
+Use a separate test database. In PowerShell, from the `api` folder:
 
-    set TEST_DATABASE_URL=postgresql://...   (Linux/macOS: export)
-    npm test -w api
+    $env:DATABASE_URL="postgresql://app:app@localhost:5432/app_test"
+    npx prisma migrate deploy
+    $env:TEST_DATABASE_URL=$env:DATABASE_URL
+    Remove-Item Env:DATABASE_URL
+    npm test
 
-## Roadmap
+On Linux/macOS:
 
-Next features
-- [ ] Items (products, services or menu items)
-- [ ] Customers and contact history
-- [ ] Orders with totals and status
-- [ ] Dashboard with sidebar and role-based pages
-- [ ] User management screen and password change
-- [ ] One settings file for business name, logo and colors
+    export TEST_DATABASE_URL="postgresql://app:app@localhost:5432/app_test"
+    DATABASE_URL="$TEST_DATABASE_URL" npx prisma migrate deploy
+    npm test
 
-Quality and security
-- [ ] GitHub Actions workflow (build, tests, dependency audit)
-- [ ] Central error handling
-- [ ] Frontend tests
+## For each project: frontend
 
-Before going live
-- [ ] HTTPS and frontend security headers
-- [ ] Production settings and a Dockerfile
-- [ ] Automatic backups and a tested restore
-- [ ] Monitoring, alerts and a rollback plan
+- [ ] Business name, logo, colors and one design system
+- [ ] Dashboard with sidebar and role-based pages, user management screen
+- [ ] Form labels, keyboard use, visible focus, contrast, alt text
+- [ ] Works on phones, with no sideways scrolling
+- [ ] Clear message and one main action per page; only true numbers and reviews
+- [ ] Page titles, descriptions, preview image, favicon, sitemap, robots.txt
+- [ ] 404 page, no broken links, compressed images, speed checked
+- [ ] Paging for long lists, frontend tests
 
-Later ideas
-- [ ] Password reset by email
-- [ ] Payments
-- [ ] Appointment booking
-- [ ] Multiple branches
+Ideas: watermelon.sh (components), supahero.io (hero sections), designspells.com (details)
 
-## Gaps from a book review
+## For each project: before going live
 
-Not covered by the roadmap above, or only partly. Chapter numbers show where to read more.
-
-API design (*Designing Web APIs*)
-- [ ] Machine-readable error codes, so the frontend does not match on message text (ch. 4)
-- [ ] API versioning, for example `/api/v1`, and a rule for breaking changes (ch. 7)
-- [ ] Rate limits beyond register and login; other routes have none (ch. 6)
-- [ ] List responses that say whether more pages exist, and paging in the Items screen, which shows only the first 100 (ch. 6)
-- [ ] API documentation with request bodies, responses and errors (ch. 9)
-
-Engineering practice (*Software Engineering at Google*)
-- [ ] Style rules enforced by a linter and formatter (ch. 8)
-- [ ] A short code review checklist for changes (ch. 9)
-- [ ] Unit tests and a rate limit test, alongside the API tests (ch. 11-12)
-- [ ] A routine for updating dependencies (ch. 21)
-
-Data (*Designing Data-Intensive Applications*)
-- [ ] When orders are added, save each order and its lines in one transaction (ch. 7)
-
-## Basics for every project
-
-This is the standard to reach, not a list of what is already done.
-
-**Design**
-- [ ] One design system: colors, fonts, spacing and buttons
-- [ ] Clear visual hierarchy; no generic templates, heavy gradients, glows or glass effects
-- [ ] Real, on-brand images and a few calm micro-interactions
-- [ ] Works on phones with no sideways scrolling
-
-**Accessibility**
-- [ ] Labels on form fields and clear button names
-- [ ] Keyboard use, visible focus, good contrast and alt text
-
-**Content**
-- [ ] Say what you sell, with one clear action per page
-- [ ] Only true numbers, reviews and claims
-
-**Legal (check local law)**
-- [ ] Privacy policy, terms and business details
-- [ ] Cookie and refund policies where needed
+- [ ] Domain, HTTPS redirect and security headers for the web page
+- [ ] Dockerfile or host settings, and a staging environment
+- [ ] Automatic backups, a tested restore and a rollback plan
+- [ ] Error monitoring, uptime alerts and cost alerts
+- [ ] Privacy policy, terms and business details; cookie and refund policies where needed
+- [ ] Spam protection, and analytics with consent where required
 - [ ] Collect only necessary data; use only images you have rights to
+- [ ] Security test of the deployed site
 
-**Launch**
-- [ ] Page titles, descriptions, preview image, favicon, sitemap and robots.txt
-- [ ] Custom 404 page, no broken links, compressed images, speed checked
-- [ ] HTTPS, spam protection and analytics with consent where required
+## When a project needs it
 
-**Useful sites:** watermelon.sh (components), supahero.io (hero ideas), designspells.com (details)
-
-## Missing from the backend
-
-- [ ] CI that runs tests and the dependency audit
-- [ ] Password reset and email sending
-- [ ] Email verification (registration reveals whether an email exists)
-- [ ] Two-factor login
-- [ ] HTTPS redirect and security headers for the web page
-- [ ] Correct proxy setting for rate limits, and a production start command
-- [ ] Automatic backups and a tested restore
-- [ ] Error monitoring and downtime alerts
-- [ ] Rollback plan
-- [ ] Central error handling
-- [ ] Items database code moved into a service
-- [ ] Ownership checks, once users have their own records
-- [ ] Payments, uploads, caching and background jobs, when a project needs them
+Customers and contact history, orders (save each order and its lines in one transaction),
+payments, appointment booking, multiple branches, business settings, uploads,
+caching and background jobs, passkeys.
