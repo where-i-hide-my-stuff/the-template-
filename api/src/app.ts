@@ -3,6 +3,7 @@ import { Controller, Get, Module, ValidationPipe } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SkipThrottle, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
@@ -71,8 +72,26 @@ export async function createApp() {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new ErrorFilter());
   if (!development) serveWebsite(app);
+  // The API documentation is for developers, so it is off in production
+  if (development) serveDocs(app);
   app.enableShutdownHooks();
   return app;
+}
+
+function serveDocs(app: NestExpressApplication) {
+  const info = new DocumentBuilder()
+    .setTitle('API')
+    .setDescription('Sign in with POST /api/auth/login first; the browser then keeps you signed in.')
+    .build();
+  SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, info), {
+    // Every change must be sent as JSON (CSRF protection), even without a body
+    swaggerOptions: {
+      requestInterceptor: (request: { headers: Record<string, string> }) => {
+        request.headers['Content-Type'] = 'application/json';
+        return request;
+      },
+    },
+  });
 }
 
 // In production the API also serves the built frontend (web/dist)
