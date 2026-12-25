@@ -1,5 +1,5 @@
 import { hash } from 'bcryptjs';
-import { PrismaService } from './prisma.service';
+import { PrismaService } from './database/prisma.service';
 
 async function seed() {
   const { ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;

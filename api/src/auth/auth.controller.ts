@@ -3,7 +3,7 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { IsByteLength, IsEmail, MinLength } from 'class-validator';
 import type { CookieOptions, Request, Response } from 'express';
 import { Public, Roles } from './auth.guard';
-import { Page } from './page';
+import { Page } from '../common/page';
 import { AuthService } from './auth.service';
 
 class Credentials {
