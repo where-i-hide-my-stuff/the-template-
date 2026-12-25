@@ -34,13 +34,14 @@ The packages and database image must have been downloaded once before.
 - [x] Roles ADMIN, STAFF, CUSTOMER, checked on the server
 - [x] Every route needs sign-in unless marked `@Public()`
 - [x] Password change (signs out other devices)
+- [x] Email verification and password reset by one-time link
 - [x] Admin screen to list users, change roles and disable accounts
 
 **Security**
 - [x] Password hashing (bcrypt, 72-byte limit) and secure login cookie
 - [x] Input validation, unknown fields rejected, CSRF checks
 - [x] Security headers on the API
-- [x] Rate limits on register and login only
+- [x] Rate limits on every route, stricter on sign-in and email routes
 
 **Data and examples**
 - [x] Database migrations, first-admin setup, health check
@@ -49,7 +50,10 @@ The packages and database image must have been downloaded once before.
 - [x] API tests, with a separate test database required
 - [x] One error format for every error
 - [x] Database backup and restore commands
-- [x] Basic sign-in and login logs
+- [x] One log line per request, with a request ID
+- [x] Database query timeouts
+- [x] Orders example: users see only their own, saved in one transaction
+- [x] Linter, formatter, unit and API tests
 - [x] Huge item IDs are refused instead of causing a server error
 
 **Running and delivery**
@@ -66,6 +70,9 @@ The packages and database image must have been downloaded once before.
 | `GET /api/users?page=1&limit=20` | Admin |
 | `PATCH /api/users/:id` (`role`, `disabled`) | Admin |
 | `GET /api/health` | Anyone |
+| `POST /api/auth/verify`, `/forgot`, `/reset` | Anyone |
+| `GET`, `POST /api/orders`, `GET /api/orders/:id` | Signed in (own orders; staff see all) |
+| `PATCH /api/orders/:id` (`status`) | Admin, staff |
 | `GET /api/items?page=1&limit=20` (returns `items` and `hasMore`) | Signed in |
 | `GET /api/items/:id` | Signed in |
 | `POST /api/items`, `PATCH` and `DELETE /api/items/:id` | Admin, staff |
@@ -73,22 +80,16 @@ The packages and database image must have been downloaded once before.
 ## Not done (backend)
 
 **Accounts**
-- [ ] Email verification (until then, registration reveals whether an email exists)
-- [ ] Email sending and password reset
 - [ ] Account deletion
 - [ ] Two-factor login and backup codes
 - [ ] Data export
 
 **Security and structure**
-- [ ] Rate limits on the other routes
-- [ ] Request logging with request IDs, and an audit log
-- [ ] Database timeouts
+- [ ] Audit log
 - [ ] Secret rotation notes
 - [ ] API documentation and versioning
 
 **Quality**
-- [ ] Linter and formatter
-- [ ] Unit tests and more API tests, including rate limits
 - [ ] Code review checklist and a dependency update routine
 - [ ] Secret scan (Gitleaks), code scan (Semgrep) and a threat model
 
@@ -107,6 +108,8 @@ ownership on every read and change.
 
     api/src/auth       sign-in and roles
     api/src/users      user management
+    api/src/orders     example with owned records
+    api/src/mail       sending email
     api/src/items      example feature
     api/src/database   database connection
     api/src/common     shared helpers
@@ -135,11 +138,29 @@ the API and the built website. Set `DATABASE_URL`, `JWT_SECRET`, `APP_ORIGIN` an
 behind a proxy, `TRUST_PROXY=1`. Put it behind HTTPS: the login cookie needs it.
 Create the first admin with `node api/dist/seed.js` (needs `ADMIN_EMAIL` and `ADMIN_PASSWORD`).
 
+## Email
+
+New accounts confirm their email before signing in, and can reset a forgotten password.
+In development, without `SMTP_URL`, emails are printed in the terminal: open the link from there.
+In production set `SMTP_URL` and `MAIL_FROM` from any email service, or set
+`REQUIRE_EMAIL_VERIFICATION=false` to skip confirmation.
+
+## Code style
+
+    npm run lint
+    npm run format
+
+## Records that belong to a user
+
+Copy `api/src/orders/`: take the owner from the signed-in user (never from the request),
+filter every read and change by owner, and use `$transaction` when several rows must
+be saved together. Orders have no screen yet.
+
 ## Errors
 
 Every error has the same shape; `errors` appears only for invalid input:
 
-    { "statusCode": 400, "code": "BAD_REQUEST", "message": "Invalid input", "errors": ["email must be an email"] }
+    { "statusCode": 400, "code": "BAD_REQUEST", "message": "Invalid input", "requestId": "...", "errors": ["email must be an email"] }
 
 ## Backups
 
@@ -176,34 +197,34 @@ What a good backend for a website needs. Checked = already in this template.
 - [x] Safe cookies
 - [x] Roles checked on the server, routes locked by default
 - [x] Password change
-- [ ] Password reset and email verification
-- [ ] Users only see their own records (needed once records have owners)
+- [x] Password reset and email verification
+- [x] Users only see their own records (orders example)
 
 **Security**
 - [x] Security headers and CSRF protection
-- [ ] Rate limits on all routes (now register, login and password change)
+- [x] Rate limits on all routes
 - [x] Dependency audit
 
 **Data**
 - [x] Migrations
 - [x] Unique rules in the database
 - [x] No silent overwrite when two people edit (items)
-- [ ] Transactions for changes that must succeed together
-- [ ] Database timeouts
+- [x] Transactions for changes that must succeed together
+- [x] Database timeouts
 - [x] Backup and restore commands
 - [ ] Automatic backups stored elsewhere
 
 **Testing and quality**
-- [ ] Enough API tests (the basics exist)
-- [ ] Unit tests
+- [x] API tests for the main rules
+- [x] Unit tests (a small start)
 - [x] Build and tests on every push
-- [ ] Linter and formatter
+- [x] Linter and formatter
 
 **Running it**
 - [x] Health check
 - [x] Clean shutdown
 - [x] Docker and a production start command
-- [ ] Full request logs
+- [x] Request logs with IDs
 - [ ] Error monitoring and alerts
 - [ ] HTTPS, hosting and a rollback plan
 

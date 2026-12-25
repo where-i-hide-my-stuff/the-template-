@@ -16,7 +16,10 @@ function App() {
   const [link, setLink] = useState(() => location.hash.match(/^#(verify|reset)=([\w-]+)$/));
 
   useEffect(() => {
-    api<User>('auth/me').then(setUser).catch(() => {}).finally(() => setLoading(false));
+    api<User>('auth/me')
+      .then(setUser)
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -67,7 +70,9 @@ function App() {
     return (
       <main>
         <h1>Dashboard</h1>
-        <p>{user.email} ({user.role})</p>
+        <p>
+          {user.email} ({user.role})
+        </p>
         <button onClick={logout}>Sign out</button>
         <Items canEdit={user.role !== 'CUSTOMER'} />
         {user.role === 'ADMIN' && <Users myEmail={user.email} />}

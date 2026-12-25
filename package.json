@@ -13,10 +13,19 @@
     "db:restore": "node scripts/restore.js",
     "db:setup": "npm run db:setup -w api",
     "start": "node --env-file-if-exists=.env api/dist/main.js",
-    "test": "npm test -w api"
+    "test": "npm test -w api",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.77.0"
   },
   "overrides": {
     "effect": "^3.22.1",
