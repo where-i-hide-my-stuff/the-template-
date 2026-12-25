@@ -1,0 +1,21 @@
+{
+  "name": "business-template",
+  "private": true,
+  "workspaces": [
+    "api",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w api\" \"npm run dev -w web\"",
+    "build": "npm run build -w api && npm run build -w web",
+    "db:up": "docker compose up -d",
+    "db:setup": "npm run db:setup -w api"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  },
+  "overrides": {
+    "effect": "^3.22.1",
+    "mysql2": "^3.27.0"
+  }
+}
