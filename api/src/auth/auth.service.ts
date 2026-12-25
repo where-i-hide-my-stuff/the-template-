@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import { compare, hash } from 'bcryptjs';
@@ -26,7 +26,7 @@ export class AuthService {
   async login(email: string, password: string) {
     const user = await this.db.user.findUnique({ where: { email: email.toLowerCase() } });
     const ok = await compare(password, user?.password ?? (await dummyHash));
-    if (!user || !ok) {
+    if (!user || !ok || user.disabled) {
       this.log.warn(`login failed user=${user?.id ?? 'unknown'}`);
       throw new UnauthorizedException('Incorrect email or password');
     }
@@ -40,12 +40,15 @@ export class AuthService {
     this.log.log(`logout user=${id}`);
   }
 
-  users(page: number, limit: number) {
-    return this.db.user.findMany({
-      select: { id: true, email: true, role: true },
-      orderBy: { id: 'asc' },
-      skip: (page - 1) * limit,
-      take: limit,
+  async changePassword(id: number, currentPassword: string, newPassword: string) {
+    const user = await this.db.user.findUniqueOrThrow({ where: { id } });
+    // 400, not 401: the person is signed in, only the typed password is wrong
+    if (!(await compare(currentPassword, user.password))) throw new BadRequestException('Current password is incorrect');
+    const updated = await this.db.user.update({
+      where: { id },
+      data: { password: await hash(newPassword, 12), tokenVersion: { increment: 1 } },
     });
+    this.log.log(`password changed user=${id}`);
+    return this.jwt.signAsync({ sub: id, v: updated.tokenVersion });
   }
 }

@@ -23,8 +23,8 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException();
     }
     // Read the user from the database so a role change applies immediately
-    const user = await this.db.user.findUnique({ where: { id }, select: { id: true, email: true, role: true, tokenVersion: true } });
-    if (!user || user.tokenVersion !== v) throw new UnauthorizedException();
+    const user = await this.db.user.findUnique({ where: { id }, select: { id: true, email: true, role: true, tokenVersion: true, disabled: true } });
+    if (!user || user.disabled || user.tokenVersion !== v) throw new UnauthorizedException();
     req.user = { id: user.id, email: user.email, role: user.role };
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>('roles', targets);
     return !roles || roles.includes(user.role);

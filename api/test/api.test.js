@@ -37,7 +37,7 @@ test('register, login, roles, logout', async () => {
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie').split(';')[0];
   assert.equal((await call('auth/me', { cookie })).status, 200);
-  assert.equal((await call('auth/users', { cookie })).status, 403);
+  assert.equal((await call('users', { cookie })).status, 403);
 
   // Items: a customer can read but not create
   const item = { name: 'Coffee', priceCents: 250 };
@@ -64,6 +64,72 @@ test('register, login, roles, logout', async () => {
   assert.equal((await call('items/99999999999', { cookie, method: 'DELETE' })).status, 400);
   assert.equal((await call('auth/logout', { cookie, body: {} })).status, 200);
   assert.equal((await call('auth/me', { cookie })).status, 401);
+});
+
+const db = () => app.get(require('../dist/database/prisma.service').PrismaService);
+const login = (who, pass) => call('auth/login', { body: { email: who, password: pass } });
+const cookieOf = (res) => res.headers.get('set-cookie').split(';')[0];
+
+// Creates a user directly, so tests stay under the register rate limit
+async function makeUser(name, role) {
+  const who = `${name}-${Date.now()}@example.com`;
+  const { hash } = require('bcryptjs');
+  const user = await db().user.create({ data: { email: who, password: await hash(password, 4), role } });
+  const token = await app.get(require('@nestjs/jwt').JwtService).signAsync({ sub: user.id, v: 0 });
+  return { id: user.id, email: who, cookie: `token=${token}` };
+}
+
+test('password change signs out other sessions', async () => {
+  const me = await makeUser('pw', 'CUSTOMER');
+  const change = (currentPassword, newPassword) =>
+    call('auth/password', { cookie: me.cookie, body: { currentPassword, newPassword } });
+  assert.equal((await change('wrong-password', 'new-password-1')).status, 400);
+  assert.equal((await change(password, 'short')).status, 400);
+  const done = await change(password, 'new-password-1');
+  assert.equal(done.status, 200);
+  assert.equal((await call('auth/me', { cookie: me.cookie })).status, 401);
+  assert.equal((await call('auth/me', { cookie: cookieOf(done) })).status, 200);
+  assert.equal((await login(me.email, password)).status, 401);
+  assert.equal((await login(me.email, 'new-password-1')).status, 200);
+});
+
+test('admin manages roles and disables users', async () => {
+  const admin = await makeUser('boss', 'ADMIN');
+  const staff = await makeUser('staff', 'STAFF');
+  const patch = (id, body, cookie = admin.cookie) => call(`users/${id}`, { method: 'PATCH', body, cookie });
+
+  assert.equal((await call('users', { cookie: staff.cookie })).status, 403);
+  assert.equal((await patch(staff.id, { role: 'ADMIN' }, staff.cookie)).status, 403);
+  const list = await (await call('users?limit=1', { cookie: admin.cookie })).json();
+  assert.equal(list.items.length, 1);
+  assert.equal(list.hasMore, true);
+  assert.equal(list.items[0].password, undefined);
+
+  assert.equal((await patch(admin.id, { role: 'CUSTOMER' })).status, 400);
+  assert.equal((await patch(staff.id, { role: 'OWNER' })).status, 400);
+  assert.equal((await patch(staff.id, { role: null })).status, 400);
+  assert.equal((await patch(2147483647, { disabled: true })).status, 404);
+
+  assert.equal((await patch(staff.id, { role: 'CUSTOMER' })).status, 200);
+  assert.equal((await patch(staff.id, { disabled: true })).status, 200);
+  assert.equal((await call('auth/me', { cookie: staff.cookie })).status, 401);
+  assert.equal((await login(staff.email, password)).status, 401);
+  assert.equal((await patch(staff.id, { disabled: false })).status, 200);
+  // Sessions from before the account was disabled stay dead
+  assert.equal((await call('auth/me', { cookie: staff.cookie })).status, 401);
+});
+
+test('every error has the same shape', async () => {
+  const bad = await (await call('auth/register', { body: { email: 'x', password: '1' } })).json();
+  assert.equal(bad.statusCode, 400);
+  assert.equal(bad.code, 'BAD_REQUEST');
+  assert.equal(typeof bad.message, 'string');
+  assert.ok(bad.errors.length > 0);
+  const missing = await (await call('nope')).json();
+  assert.equal(missing.code, 'NOT_FOUND');
+  const broken = await fetch(url + 'auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{' });
+  assert.equal(broken.status, 400);
+  assert.equal((await broken.json()).code, 'BAD_REQUEST');
 });
 
 test('health and security headers', async () => {

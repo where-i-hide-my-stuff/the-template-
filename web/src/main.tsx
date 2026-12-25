@@ -2,6 +2,8 @@ import { FormEvent, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, User } from './api';
 import { Items } from './Items';
+import { Password } from './Password';
+import { Users } from './Users';
 import './styles.css';
 
 function App() {
@@ -40,6 +42,8 @@ function App() {
         <p>{user.email} ({user.role})</p>
         <button onClick={logout}>Sign out</button>
         <Items canEdit={user.role !== 'CUSTOMER'} />
+        {user.role === 'ADMIN' && <Users myEmail={user.email} />}
+        <Password />
       </main>
     );
 

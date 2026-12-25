@@ -50,3 +50,18 @@ jobs:
             -e APP_ORIGIN=http://localhost:3000 app
           timeout 90 sh -c 'until curl -fs http://localhost:3000/api/health; do sleep 2; done' || { docker logs app; exit 1; }
           curl -fs -H 'Accept: text/html' http://localhost:3000/ | grep -q 'id="root"'
+
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Back up and restore the database
+        run: |
+          docker compose up -d
+          timeout 60 sh -c 'until docker compose exec -T db pg_isready -h 127.0.0.1 -U app; do sleep 2; done'
+          sql() { docker compose exec -T db psql -U app -d app -tAc "$1"; }
+          sql "create table proof (n int); insert into proof values (1)"
+          npm run db:backup
+          sql "delete from proof"
+          npm run db:restore -- backups/*.dump --yes
+          test "$(sql 'select count(*) from proof')" = 1

@@ -12,7 +12,9 @@ import { Public } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { DatabaseModule } from './database/database.module';
 import { PrismaService } from './database/prisma.service';
+import { ErrorFilter } from './common/error.filter';
 import { ItemsModule } from './items/items.module';
+import { UsersModule } from './users/users.module';
 
 const development = process.env.NODE_ENV === 'development';
 const origin = process.env.APP_ORIGIN || (development ? 'http://localhost:5173' : '');
@@ -35,6 +37,7 @@ class HealthController {
     ThrottlerModule.forRoot([{ limit: 10, ttl: 60_000 }]),
     DatabaseModule,
     AuthModule,
+    UsersModule,
     // Add new feature modules here
     ItemsModule,
   ],
@@ -53,11 +56,12 @@ export async function createApp() {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
     const from = req.headers.origin;
     const json = req.headers['content-type']?.startsWith('application/json');
-    if (!json || (from && from !== origin)) return res.status(403).json({ statusCode: 403, message: 'Forbidden' });
+    if (!json || (from && from !== origin)) return res.status(403).json({ statusCode: 403, code: 'FORBIDDEN', message: 'Forbidden' });
     next();
   });
   app.use(cookieParser());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  app.useGlobalFilters(new ErrorFilter());
   if (!development) serveWebsite(app);
   app.enableShutdownHooks();
   return app;

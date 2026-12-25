@@ -1,0 +1,32 @@
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import type { Page } from '../common/page';
+import { PrismaService } from '../database/prisma.service';
+import type { UserEdit } from './user.dto';
+
+// Never select the password hash
+const fields = { id: true, email: true, role: true, disabled: true } as const;
+
+@Injectable()
+export class UsersService {
+  private log = new Logger('Users');
+
+  constructor(private db: PrismaService) {}
+
+  async list({ page, limit }: Page) {
+    const rows = await this.db.user.findMany({ select: fields, orderBy: { id: 'asc' }, skip: (page - 1) * limit, take: limit + 1 });
+    return { items: rows.slice(0, limit), hasMore: rows.length > limit };
+  }
+
+  async update(adminId: number, id: number, { role, disabled }: UserEdit) {
+    // Stops an admin from locking themselves out
+    if (id === adminId) throw new BadRequestException('You cannot change your own account here');
+    const user = await this.db.user.update({
+      where: { id },
+      // Disabling also ends the user's sessions for good
+      data: { role, disabled, ...(disabled && { tokenVersion: { increment: 1 } }) },
+      select: fields,
+    });
+    this.log.log(`user=${id} changed by admin=${adminId} role=${user.role} disabled=${user.disabled}`);
+    return user;
+  }
+}

@@ -33,7 +33,8 @@ The packages and database image must have been downloaded once before.
 - [x] Register, sign in, sign out (logout cancels the token)
 - [x] Roles ADMIN, STAFF, CUSTOMER, checked on the server
 - [x] Every route needs sign-in unless marked `@Public()`
-- [x] Admin-only paginated user list (API only, no screen)
+- [x] Password change (signs out other devices)
+- [x] Admin screen to list users, change roles and disable accounts
 
 **Security**
 - [x] Password hashing (bcrypt, 72-byte limit) and secure login cookie
@@ -46,6 +47,8 @@ The packages and database image must have been downloaded once before.
 - [x] Feature folders, with the database code in services
 - [x] Items: list, view, create, edit, delete, with protection against overwriting edits
 - [x] API tests, with a separate test database required
+- [x] One error format for every error
+- [x] Database backup and restore commands
 - [x] Basic sign-in and login logs
 - [x] Huge item IDs are refused instead of causing a server error
 
@@ -59,7 +62,9 @@ The packages and database image must have been downloaded once before.
 | `POST /api/auth/register`, `/api/auth/login` | Anyone |
 | `POST /api/auth/logout` | Signed in |
 | `GET /api/auth/me` | Signed in |
-| `GET /api/auth/users?page=1&limit=20` | Admin |
+| `POST /api/auth/password` | Signed in |
+| `GET /api/users?page=1&limit=20` | Admin |
+| `PATCH /api/users/:id` (`role`, `disabled`) | Admin |
 | `GET /api/health` | Anyone |
 | `GET /api/items?page=1&limit=20` (returns `items` and `hasMore`) | Signed in |
 | `GET /api/items/:id` | Signed in |
@@ -70,14 +75,12 @@ The packages and database image must have been downloaded once before.
 **Accounts**
 - [ ] Email verification (until then, registration reveals whether an email exists)
 - [ ] Email sending and password reset
-- [ ] Password change and account deletion
-- [ ] Admin changes roles and disables users
+- [ ] Account deletion
 - [ ] Two-factor login and backup codes
 - [ ] Data export
 
 **Security and structure**
 - [ ] Rate limits on the other routes
-- [ ] Central error handling with error codes
 - [ ] Request logging with request IDs, and an audit log
 - [ ] Database timeouts
 - [ ] Secret rotation notes
@@ -103,6 +106,7 @@ Limit a route or a controller with `@Roles(...)`. When users own records, check
 ownership on every read and change.
 
     api/src/auth       sign-in and roles
+    api/src/users      user management
     api/src/items      example feature
     api/src/database   database connection
     api/src/common     shared helpers
@@ -131,10 +135,82 @@ the API and the built website. Set `DATABASE_URL`, `JWT_SECRET`, `APP_ORIGIN` an
 behind a proxy, `TRUST_PROXY=1`. Put it behind HTTPS: the login cookie needs it.
 Create the first admin with `node api/dist/seed.js` (needs `ADMIN_EMAIL` and `ADMIN_PASSWORD`).
 
+## Errors
+
+Every error has the same shape; `errors` appears only for invalid input:
+
+    { "statusCode": 400, "code": "BAD_REQUEST", "message": "Invalid input", "errors": ["email must be an email"] }
+
+## Backups
+
+For the local Docker database (`npm run db:up`):
+
+    npm run db:backup
+    npm run db:restore -- backups/<file>.dump --yes
+
+Restore overwrites the database. Backups are **not automatic**: schedule the backup
+command on the server, copy the files to another machine, and test a restore now and then.
+A hosted database needs the host's own backups.
+
+## Default
+
+What a good backend for a website needs. Checked = already in this template.
+
+**Structure**
+- [x] One folder per feature
+- [x] Routes, business code and database kept apart
+- [x] Settings and secrets in `.env`, not in the code
+- [x] TypeScript strict mode
+- [x] One error format
+
+**Input and API**
+- [x] All input checked, unknown fields refused
+- [x] Users cannot set their own role
+- [x] Correct status codes
+- [x] Long lists split into pages
+- [ ] API documentation and versions
+
+**Login and access**
+- [x] Password hashing (bcrypt; Argon2 is stronger)
+- [ ] Short login token with a refresh token (now one token for 1 day)
+- [x] Safe cookies
+- [x] Roles checked on the server, routes locked by default
+- [x] Password change
+- [ ] Password reset and email verification
+- [ ] Users only see their own records (needed once records have owners)
+
+**Security**
+- [x] Security headers and CSRF protection
+- [ ] Rate limits on all routes (now register, login and password change)
+- [x] Dependency audit
+
+**Data**
+- [x] Migrations
+- [x] Unique rules in the database
+- [x] No silent overwrite when two people edit (items)
+- [ ] Transactions for changes that must succeed together
+- [ ] Database timeouts
+- [x] Backup and restore commands
+- [ ] Automatic backups stored elsewhere
+
+**Testing and quality**
+- [ ] Enough API tests (the basics exist)
+- [ ] Unit tests
+- [x] Build and tests on every push
+- [ ] Linter and formatter
+
+**Running it**
+- [x] Health check
+- [x] Clean shutdown
+- [x] Docker and a production start command
+- [ ] Full request logs
+- [ ] Error monitoring and alerts
+- [ ] HTTPS, hosting and a rollback plan
+
 ## For each project: frontend
 
 - [ ] Business name, logo, colors and one design system
-- [ ] Dashboard with sidebar and role-based pages, user management screen
+- [ ] Dashboard with sidebar and role-based pages (the user screen is basic)
 - [ ] Form labels, keyboard use, visible focus, contrast, alt text
 - [ ] Works on phones, with no sideways scrolling
 - [ ] Clear message and one main action per page; only true numbers and reviews
@@ -148,7 +224,7 @@ Ideas: watermelon.sh (components), supahero.io (hero sections), designspells.com
 
 - [ ] Domain, HTTPS redirect and security headers for the web page
 - [ ] Host settings and a staging environment
-- [ ] Automatic backups, a tested restore and a rollback plan
+- [ ] Automatic off-server backups, a restore test on the real host and a rollback plan
 - [ ] Error monitoring, uptime alerts and cost alerts
 - [ ] Privacy policy, terms and business details; cookie and refund policies where needed
 - [ ] Spam protection, and analytics with consent where required
