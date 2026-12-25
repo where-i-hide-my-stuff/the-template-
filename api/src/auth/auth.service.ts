@@ -2,7 +2,7 @@ import { ConflictException, Injectable, Logger, UnauthorizedException } from '@n
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import { compare, hash } from 'bcryptjs';
-import { PrismaService } from './prisma.service';
+import { PrismaService } from '../database/prisma.service';
 
 // Compared against when the email is unknown, so both cases take the same time
 const dummyHash = hash('not-a-real-password', 12);

@@ -43,7 +43,8 @@ The packages and database image must have been downloaded once before.
 
 **Data and examples**
 - [x] Database migrations, first-admin setup, health check
-- [x] Items: list, create, edit, delete, with protection against overwriting edits
+- [x] Feature folders, with the database code in services
+- [x] Items: list, view, create, edit, delete, with protection against overwriting edits
 - [x] API tests, with a separate test database required
 - [x] Basic sign-in and login logs
 - [x] Huge item IDs are refused instead of causing a server error
@@ -60,7 +61,8 @@ The packages and database image must have been downloaded once before.
 | `GET /api/auth/me` | Signed in |
 | `GET /api/auth/users?page=1&limit=20` | Admin |
 | `GET /api/health` | Anyone |
-| `GET /api/items?page=1&limit=20` | Signed in |
+| `GET /api/items?page=1&limit=20` (returns `items` and `hasMore`) | Signed in |
+| `GET /api/items/:id` | Signed in |
 | `POST /api/items`, `PATCH` and `DELETE /api/items/:id` | Admin, staff |
 
 ## Not done (backend)
@@ -75,13 +77,10 @@ The packages and database image must have been downloaded once before.
 
 **Security and structure**
 - [ ] Rate limits on the other routes
-- [ ] Items database code moved into a service
 - [ ] Central error handling with error codes
 - [ ] Request logging with request IDs, and an audit log
 - [ ] Database timeouts
 - [ ] Secret rotation notes
-- [ ] List responses that say whether more pages exist
-- [ ] `GET /api/items/:id`, and `PATCH` returning the updated item
 - [ ] API documentation and versioning
 
 **Quality**
@@ -92,12 +91,21 @@ The packages and database image must have been downloaded once before.
 
 ## Adding a feature
 
-Copy the items example: a model in `schema.prisma` and a migration, `api/src/items.ts`
-(register the controller in `app.ts`), `web/src/Items.tsx` and a test.
+Copy the items example:
+
+1. Add a model to `schema.prisma` and a migration.
+2. Copy the `api/src/items/` folder: module, controller (routes and roles),
+   service (database code) and DTO (input rules).
+3. Add the new module to `app.ts`.
+4. Add a screen like `web/src/Items.tsx`, and a test.
+
 Limit a route or a controller with `@Roles(...)`. When users own records, check
 ownership on every read and change.
 
-    api/src        backend code
+    api/src/auth       sign-in and roles
+    api/src/items      example feature
+    api/src/database   database connection
+    api/src/common     shared helpers
     api/prisma     database schema and migrations
     api/test       API tests
     web/src        frontend code

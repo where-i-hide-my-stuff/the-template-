@@ -45,14 +45,22 @@ test('register, login, roles, logout', async () => {
   assert.equal((await call('items', { cookie, body: item })).status, 403);
 
   // Roles are read from the database, so promoting applies at once
-  await app.get(require('../dist/prisma.service').PrismaService).user.update({ where: { email }, data: { role: 'ADMIN' } });
+  await app.get(require('../dist/database/prisma.service').PrismaService).user.update({ where: { email }, data: { role: 'ADMIN' } });
   const made = await (await call('items', { cookie, body: item })).json();
   assert.equal((await call('items', { cookie, body: { ...item, name: '   ' } })).status, 400);
   const edit = { ...item, priceCents: 300, version: made.version };
   const path = `items/${made.id}`;
-  assert.equal((await call(path, { cookie, body: edit, method: 'PATCH' })).status, 200);
+  const saved = await call(path, { cookie, body: edit, method: 'PATCH' });
+  assert.equal(saved.status, 200);
+  assert.equal((await saved.json()).version, made.version + 1);
+  assert.equal((await (await call(path, { cookie })).json()).priceCents, 300);
+  await call('items', { cookie, body: item });
+  const first = await (await call('items?limit=1', { cookie })).json();
+  assert.equal(first.items.length, 1);
+  assert.equal(first.hasMore, true);
   assert.equal((await call(path, { cookie, body: edit, method: 'PATCH' })).status, 409);
   assert.equal((await call(path, { cookie, method: 'DELETE' })).status, 200);
+  assert.equal((await call(path, { cookie })).status, 404);
   assert.equal((await call('items/99999999999', { cookie, method: 'DELETE' })).status, 400);
   assert.equal((await call('auth/logout', { cookie, body: {} })).status, 200);
   assert.equal((await call('auth/me', { cookie })).status, 401);

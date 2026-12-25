@@ -8,7 +8,7 @@ export function Items({ canEdit }: { canEdit: boolean }) {
   const [editing, setEditing] = useState<Item | null>(null);
   const [error, setError] = useState('');
 
-  const load = () => api<Item[]>('items?limit=100').then(setItems);
+  const load = () => api<{ items: Item[] }>('items?limit=100').then((page) => setItems(page.items));
   const run = (work: Promise<unknown>) => {
     setError('');
     return work.then(load).catch((e: Error) => {
