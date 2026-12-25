@@ -2,7 +2,9 @@ import { defineConfig } from 'prisma/config';
 
 try {
   process.loadEnvFile('../.env');
-} catch {}
+} catch {
+  // No .env file: the settings come from the environment
+}
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',

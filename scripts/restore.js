@@ -10,7 +10,20 @@ if (!file || !fs.existsSync(file) || !process.argv.includes('--yes')) {
 // One transaction: if anything fails, the database stays as it was
 const result = spawnSync(
   'docker',
-  ['compose', 'exec', '-T', 'db', 'pg_restore', '-U', 'app', '-d', 'app', '--clean', '--if-exists', '--single-transaction'],
+  [
+    'compose',
+    'exec',
+    '-T',
+    'db',
+    'pg_restore',
+    '-U',
+    'app',
+    '-d',
+    'app',
+    '--clean',
+    '--if-exists',
+    '--single-transaction',
+  ],
   { stdio: [fs.openSync(file, 'r'), 'inherit', 'inherit'] },
 );
 if (result.status !== 0) {

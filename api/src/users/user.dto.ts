@@ -14,6 +14,9 @@ export class UserEdit {
 }
 
 export class UserId {
-  @Type(() => Number) @IsInt() @Min(1) @Max(2147483647)
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
   id: number;
 }

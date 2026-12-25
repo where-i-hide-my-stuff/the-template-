@@ -3,10 +3,14 @@ import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsIn, IsInt, Max, Min, ValidateNested } from 'class-validator';
 
 export class OrderLineInput {
-  @IsInt() @Min(1) @Max(2147483647)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
   itemId: number;
 
-  @IsInt() @Min(1) @Max(1000)
+  @IsInt()
+  @Min(1)
+  @Max(1000)
   quantity: number;
 }
 
@@ -26,6 +30,9 @@ export class OrderStatusInput {
 }
 
 export class OrderId {
-  @Type(() => Number) @IsInt() @Min(1) @Max(2147483647)
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
   id: number;
 }

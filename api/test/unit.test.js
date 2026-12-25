@@ -6,7 +6,13 @@ const { requestLog } = require('../dist/common/request-log');
 
 test('order total is price times quantity, in cents', () => {
   assert.equal(orderTotal([]), 0);
-  assert.equal(orderTotal([{ priceCents: 250, quantity: 2 }, { priceCents: 99, quantity: 1 }]), 599);
+  assert.equal(
+    orderTotal([
+      { priceCents: 250, quantity: 2 },
+      { priceCents: 99, quantity: 1 },
+    ]),
+    599,
+  );
 });
 
 test('a request id with line breaks is replaced', () => {

@@ -63,7 +63,8 @@ export async function createApp() {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
     const from = req.headers.origin;
     const json = req.headers['content-type']?.startsWith('application/json');
-    if (!json || (from && from !== origin)) return res.status(403).json({ statusCode: 403, code: 'FORBIDDEN', message: 'Forbidden' });
+    if (!json || (from && from !== origin))
+      return res.status(403).json({ statusCode: 403, code: 'FORBIDDEN', message: 'Forbidden' });
     next();
   });
   app.use(cookieParser());
