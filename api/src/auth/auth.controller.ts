@@ -1,6 +1,6 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { IsByteLength, IsEmail, IsString, MinLength } from 'class-validator';
+import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { IsByteLength, IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import type { CookieOptions, Request, Response } from 'express';
 import { Public } from './auth.guard';
 import { AuthService } from './auth.service';
@@ -24,6 +24,33 @@ class PasswordChange {
   newPassword: string;
 }
 
+class EmailOnly {
+  @IsEmail()
+  email: string;
+}
+
+class Verify {
+  @IsString()
+  @MaxLength(100)
+  token: string;
+
+  @IsString()
+  @IsByteLength(0, 72)
+  password: string;
+}
+
+class Reset {
+  @IsString()
+  @MaxLength(100)
+  token: string;
+
+  @MinLength(8)
+  @IsByteLength(0, 72)
+  newPassword: string;
+}
+
+const perMinute = (limit: number) => Throttle({ default: { limit, ttl: 60_000 } });
+
 const cookie: CookieOptions = { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV !== 'development' };
 
 @Controller('auth')
@@ -32,7 +59,7 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  @UseGuards(ThrottlerGuard)
+  @perMinute(10)
   async register(@Body() { email, password }: Credentials) {
     await this.auth.register(email, password);
     return { ok: true };
@@ -41,12 +68,38 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(200)
-  @UseGuards(ThrottlerGuard)
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @perMinute(5)
   async login(@Body() { email, password }: Credentials, @Res({ passthrough: true }) res: Response) {
     const { token, user } = await this.auth.login(email, password);
     res.cookie('token', token, { ...cookie, maxAge: 86_400_000 });
     return user;
+  }
+
+  @Public()
+  @Post('verify')
+  @HttpCode(200)
+  @perMinute(5)
+  async verify(@Body() { token, password }: Verify) {
+    await this.auth.verifyEmail(token, password);
+    return { ok: true };
+  }
+
+  @Public()
+  @Post('forgot')
+  @HttpCode(200)
+  @perMinute(3)
+  async forgot(@Body() { email }: EmailOnly) {
+    await this.auth.forgotPassword(email);
+    return { ok: true };
+  }
+
+  @Public()
+  @Post('reset')
+  @HttpCode(200)
+  @perMinute(5)
+  async reset(@Body() { token, newPassword }: Reset) {
+    await this.auth.resetPassword(token, newPassword);
+    return { ok: true };
   }
 
   @Post('logout')
@@ -64,8 +117,7 @@ export class AuthController {
 
   @Post('password')
   @HttpCode(200)
-  @UseGuards(ThrottlerGuard)
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @perMinute(5)
   async password(
     @Req() req: Request & { user: { id: number } },
     @Body() { currentPassword, newPassword }: PasswordChange,

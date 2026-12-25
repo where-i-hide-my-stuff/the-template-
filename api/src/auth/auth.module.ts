@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
+import { MailService } from '../mail/mail.service';
 
 const secret = process.env.JWT_SECRET ?? '';
 if (secret.length < 32 || secret.startsWith('change-me')) {
@@ -14,6 +15,6 @@ if (secret.length < 32 || secret.startsWith('change-me')) {
   imports: [JwtModule.register({ secret, signOptions: { expiresIn: '1d' } })],
   controllers: [AuthController],
   // The guard protects every route in the app, not only the ones in this folder
-  providers: [AuthService, { provide: APP_GUARD, useClass: AuthGuard }],
+  providers: [AuthService, MailService, { provide: APP_GUARD, useClass: AuthGuard }],
 })
 export class AuthModule {}
