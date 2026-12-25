@@ -11,8 +11,11 @@ async function seed() {
   await db.user.upsert({
     where: { email },
     update: {},
-    create: { email, password: await hash(ADMIN_PASSWORD, 12), role: 'ADMIN' },
+    create: { email, password: await hash(ADMIN_PASSWORD, 12), role: 'ADMIN', emailVerified: true },
   });
   await db.$disconnect();
 }
-seed();
+seed().catch((error: unknown) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api, User } from './api';
 import { Items } from './Items';
+import { EmailLink } from './EmailLink';
 import { Password } from './Password';
 import { Users } from './Users';
 import './styles.css';
@@ -10,6 +11,9 @@ function App() {
   const [user, setUser] = useState<User | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState('');
+  // Links sent by email look like /#verify=... or /#reset=...
+  const [link, setLink] = useState(() => location.hash.match(/^#(verify|reset)=([\w-]+)$/));
 
   useEffect(() => {
     api<User>('auth/me').then(setUser).catch(() => {}).finally(() => setLoading(false));
@@ -20,9 +24,12 @@ function App() {
     const action = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
     const body = Object.fromEntries(new FormData(e.currentTarget));
     setError('');
+    setNotice('');
     try {
-      if (action === 'register') await api('auth/register', 'POST', body);
-      setUser(await api<User>('auth/login', 'POST', body));
+      if (action === 'register') {
+        await api('auth/register', 'POST', body);
+        setNotice('Check your email to finish creating your account.');
+      } else setUser(await api<User>('auth/login', 'POST', body));
     } catch (err) {
       setError((err as Error).message);
     }
@@ -33,7 +40,28 @@ function App() {
     setUser(null);
   }
 
+  async function forgot(email: string) {
+    setError('');
+    setNotice('');
+    if (!email) return setError('Type your email first');
+    try {
+      await api('auth/forgot', 'POST', { email });
+      setNotice('If that account exists, we sent a link to it.');
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  function closeLink(message: string) {
+    history.replaceState(null, '', '/');
+    setLink(null);
+    setUser(null);
+    setNotice(message);
+  }
+
   if (loading) return <main>Loading...</main>;
+
+  if (link) return <EmailLink type={link[1] as 'verify' | 'reset'} token={link[2]} onDone={closeLink} />;
 
   if (user)
     return (
@@ -55,7 +83,11 @@ function App() {
         <input name="password" type="password" placeholder="Password (8+ characters)" minLength={8} required />
         <button value="login">Sign in</button>
         <button value="register">Create account</button>
+        <button type="button" onClick={(e) => forgot(String(new FormData(e.currentTarget.form!).get('email')))}>
+          Forgot password
+        </button>
       </form>
+      {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
     </main>
   );

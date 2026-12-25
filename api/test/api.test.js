@@ -5,12 +5,24 @@ const assert = require('node:assert');
 if (!process.env.TEST_DATABASE_URL) throw new Error('Set TEST_DATABASE_URL');
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.JWT_SECRET = 'test-only-secret-0123456789abcdefghij';
+Object.assign(process.env, {
+  SMTP_URL: '', // never send real email from tests
+  REQUIRE_EMAIL_VERIFICATION: 'true',
+  RATE_LIMIT: '100',
+  DB_TIMEOUT_MS: '2000',
+  TRUST_PROXY: '1', // lets each test use its own IP, so rate limits do not leak between tests
+});
 let app, url;
 const email = `t${Date.now()}@example.com`;
 const password = 'password123';
 
+const mails = [];
+const linkToken = (to) => mails.findLast((mail) => mail.to === to).text.match(/#\w+=([\w-]+)/)[1];
+let ips = 0;
+
 before(async () => {
   app = await require('../dist/app').createApp();
+  app.get(require('../dist/mail/mail.service').MailService).send = (to, subject, text) => mails.push({ to, subject, text });
   await app.listen(0, '127.0.0.1');
   url = (await app.getUrl()) + '/api/';
 });
@@ -19,7 +31,12 @@ after(() => app.close());
 const call = (path, { body, cookie, headers, method } = {}) =>
   fetch(url + path, {
     method: method ?? (body ? 'POST' : 'GET'),
-    headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }), ...headers },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Forwarded-For': `10.0.${Math.floor(ips / 250)}.${ips++ % 250}`,
+      ...(cookie && { Cookie: cookie }),
+      ...headers,
+    },
     body: body && JSON.stringify(body),
   });
 
@@ -33,6 +50,12 @@ test('bad input and foreign origins are refused', async () => {
 test('register, login, roles, logout', async () => {
   assert.equal((await call('auth/me')).status, 401);
   assert.equal((await call('auth/register', { body: { email, password } })).status, 201);
+  // Not usable until the email is confirmed
+  assert.equal((await call('auth/login', { body: { email, password } })).status, 403);
+  const token = linkToken(email);
+  assert.equal((await call('auth/verify', { body: { token, password: 'someone-else' } })).status, 400);
+  assert.equal((await call('auth/verify', { body: { token, password } })).status, 200);
+  assert.equal((await call('auth/verify', { body: { token, password } })).status, 400);
   const login = await call('auth/login', { body: { email, password } });
   assert.equal(login.status, 200);
   const cookie = login.headers.get('set-cookie').split(';')[0];
@@ -74,7 +97,7 @@ const cookieOf = (res) => res.headers.get('set-cookie').split(';')[0];
 async function makeUser(name, role) {
   const who = `${name}-${Date.now()}@example.com`;
   const { hash } = require('bcryptjs');
-  const user = await db().user.create({ data: { email: who, password: await hash(password, 4), role } });
+  const user = await db().user.create({ data: { email: who, password: await hash(password, 4), role, emailVerified: true } });
   const token = await app.get(require('@nestjs/jwt').JwtService).signAsync({ sub: user.id, v: 0 });
   return { id: user.id, email: who, cookie: `token=${token}` };
 }
@@ -130,6 +153,97 @@ test('every error has the same shape', async () => {
   const broken = await fetch(url + 'auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{' });
   assert.equal(broken.status, 400);
   assert.equal((await broken.json()).code, 'BAD_REQUEST');
+});
+
+test('registering a taken email looks the same as a new one', async () => {
+  const me = await makeUser('taken', 'CUSTOMER');
+  const again = await call('auth/register', { body: { email: me.email, password: 'another-password' } });
+  assert.equal(again.status, 201);
+  assert.equal(mails.findLast((mail) => mail.to === me.email).subject, 'You already have an account');
+  assert.equal((await login(me.email, password)).status, 200);
+});
+
+test('password reset works once and signs out everywhere', async () => {
+  const me = await makeUser('reset', 'CUSTOMER');
+  const before = mails.length;
+  assert.equal((await call('auth/forgot', { body: { email: 'nobody@example.com' } })).status, 200);
+  assert.equal(mails.length, before);
+  assert.equal((await call('auth/forgot', { body: { email: me.email } })).status, 200);
+  const body = { token: linkToken(me.email), newPassword: 'fresh-password-1' };
+  assert.equal((await call('auth/reset', { body })).status, 200);
+  assert.equal((await call('auth/reset', { body })).status, 400);
+  assert.equal((await call('auth/me', { cookie: me.cookie })).status, 401);
+  assert.equal((await login(me.email, password)).status, 401);
+  assert.equal((await login(me.email, 'fresh-password-1')).status, 200);
+});
+
+test('expired links are refused', async () => {
+  const me = await makeUser('late', 'CUSTOMER');
+  await call('auth/forgot', { body: { email: me.email } });
+  await db().authToken.updateMany({ where: { userId: me.id }, data: { expiresAt: new Date(0) } });
+  const body = { token: linkToken(me.email), newPassword: 'fresh-password-1' };
+  assert.equal((await call('auth/reset', { body })).status, 400);
+});
+
+test('orders: owners only, server prices, all or nothing', async () => {
+  const anna = await makeUser('anna', 'CUSTOMER');
+  const ben = await makeUser('ben', 'CUSTOMER');
+  const staff = await makeUser('clerk', 'STAFF');
+  const item = await db().item.create({ data: { name: 'Cake', priceCents: 400 } });
+  const order = (lines, cookie = anna.cookie) => call('orders', { cookie, body: { lines } });
+
+  assert.equal((await order([])).status, 400);
+  assert.equal((await order([{ itemId: item.id, quantity: 1, priceCents: 1 }])).status, 400);
+  assert.equal((await order([{ itemId: item.id, quantity: 1 }, { itemId: item.id, quantity: 1 }])).status, 400);
+  assert.equal((await order([{ itemId: item.id, quantity: 1 }, { itemId: 2147483647, quantity: 1 }])).status, 400);
+  assert.equal(await db().order.count({ where: { userId: anna.id } }), 0);
+
+  const created = await order([{ itemId: item.id, quantity: 3 }]);
+  assert.equal(created.status, 201);
+  const { id, totalCents } = await created.json();
+  assert.equal(totalCents, 1200);
+
+  assert.equal((await call(`orders/${id}`, { cookie: anna.cookie })).status, 200);
+  assert.equal((await call(`orders/${id}`, { cookie: ben.cookie })).status, 404);
+  assert.equal((await (await call('orders', { cookie: ben.cookie })).json()).items.length, 0);
+  assert.equal((await call(`orders/${id}`, { cookie: staff.cookie })).status, 200);
+
+  const setStatus = (status, cookie = staff.cookie) => call(`orders/${id}`, { method: 'PATCH', cookie, body: { status } });
+  assert.equal((await setStatus('PAID', anna.cookie)).status, 403);
+  assert.equal((await setStatus('PAID')).status, 200);
+  assert.equal((await setStatus('PAID')).status, 409);
+  assert.equal((await setStatus('CANCELLED')).status, 200);
+
+  // Deleting the item keeps the old order readable
+  await db().item.delete({ where: { id: item.id } });
+  const kept = await (await call(`orders/${id}`, { cookie: anna.cookie })).json();
+  assert.equal(kept.lines[0].name, 'Cake');
+});
+
+test('every request has an id', async () => {
+  const sent = await call('nope', { headers: { 'X-Request-Id': 'abc-123' } });
+  assert.equal(sent.headers.get('x-request-id'), 'abc-123');
+  assert.equal((await sent.json()).requestId, 'abc-123');
+  const bad = await call('health', { headers: { 'X-Request-Id': 'not a valid id!' } });
+  assert.notEqual(bad.headers.get('x-request-id'), 'not a valid id!');
+});
+
+test('slow database queries are stopped', async () => {
+  await assert.rejects(db().$queryRaw`SELECT pg_sleep(5)::text`);
+});
+
+test('rate limits: login, and every other route', async () => {
+  const from = (ip) => ({ 'X-Forwarded-For': ip });
+  const statuses = [];
+  for (let i = 0; i < 6; i++) {
+    const body = { email: 'nobody@example.com', password };
+    statuses.push((await call('auth/login', { body, headers: from('10.9.0.1') })).status);
+  }
+  assert.deepEqual(statuses, [401, 401, 401, 401, 401, 429]);
+  let last;
+  for (let i = 0; i < 101; i++) last = (await call('items', { headers: from('10.9.0.2') })).status;
+  assert.equal(last, 429);
+  assert.equal((await call('health', { headers: from('10.9.0.2') })).status, 200);
 });
 
 test('health and security headers', async () => {

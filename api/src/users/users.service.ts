@@ -4,7 +4,7 @@ import { PrismaService } from '../database/prisma.service';
 import type { UserEdit } from './user.dto';
 
 // Never select the password hash
-const fields = { id: true, email: true, role: true, disabled: true } as const;
+const fields = { id: true, email: true, role: true, disabled: true, emailVerified: true } as const;
 
 @Injectable()
 export class UsersService {

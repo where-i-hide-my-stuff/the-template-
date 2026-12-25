@@ -4,13 +4,15 @@ import type { Response } from 'express';
 
 /**
  * Every error leaves the API in one shape:
- * { statusCode, code, message, errors? }   (errors lists each invalid field)
+ * { statusCode, code, message, requestId, errors? }   (errors lists each invalid field)
  */
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
   private log = new Logger('Error');
 
   catch(error: unknown, host: ArgumentsHost) {
+    const res = host.switchToHttp().getResponse<Response>();
+    const requestId = res.getHeader('x-request-id');
     let status = 500;
     let message = 'Something went wrong';
     let errors: string[] | undefined;
@@ -35,12 +37,10 @@ export class ErrorFilter implements ExceptionFilter {
       if (code && code >= 400 && code < 500) {
         status = code;
         message = 'Invalid request';
-      } else this.log.error(error instanceof Error ? error.stack : String(error));
+      } else this.log.error(`id=${requestId} ${error instanceof Error ? error.stack : String(error)}`);
     }
 
     // Internal details are logged above and never sent to the client
-    host.switchToHttp().getResponse<Response>()
-      .status(status)
-      .json({ statusCode: status, code: HttpStatus[status] ?? 'ERROR', message, errors });
+    res.status(status).json({ statusCode: status, code: HttpStatus[status] ?? 'ERROR', message, requestId, errors });
   }
 }

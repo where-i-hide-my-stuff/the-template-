@@ -4,6 +4,8 @@ import { JwtService } from '@nestjs/jwt';
 import { Role } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 
+export type CurrentUser = { id: number; email: string; role: Role };
+
 export const Public = () => SetMetadata('public', true);
 export const Roles = (...roles: Role[]) => SetMetadata('roles', roles);
 
