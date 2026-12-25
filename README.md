@@ -39,13 +39,19 @@ The packages and database image must have been downloaded once before.
 - [x] Password hashing (bcrypt, 72-byte limit) and secure login cookie
 - [x] Input validation, unknown fields rejected, CSRF checks
 - [x] Security headers on the API
-- [x] Rate limits on register and login
+- [x] Rate limits on register and login only
 
 **Data and examples**
 - [x] Database migrations, first-admin setup, health check
 - [x] Items: list, create, edit, delete, with protection against overwriting edits
 - [x] API tests, with a separate test database required
 - [x] Basic sign-in and login logs
+- [x] Huge item IDs are refused instead of causing a server error
+
+**Running and delivery**
+- [x] Production start command, `PORT`, proxy setting and Dockerfile
+- [x] One server for the API and the built website in production
+- [x] CI workflow: build, tests, migration check, dependency audit and Docker start
 
 | Route | Access |
 |---|---|
@@ -70,7 +76,6 @@ The packages and database image must have been downloaded once before.
 **Security and structure**
 - [ ] Rate limits on the other routes
 - [ ] Items database code moved into a service
-- [x] Production start command, `PORT`, proxy setting and Dockerfile
 - [ ] Central error handling with error codes
 - [ ] Request logging with request IDs, and an audit log
 - [ ] Database timeouts
@@ -80,7 +85,6 @@ The packages and database image must have been downloaded once before.
 - [ ] API documentation and versioning
 
 **Quality**
-- [x] CI for build, tests and dependency audit
 - [ ] Linter and formatter
 - [ ] Unit tests and more API tests, including rate limits
 - [ ] Code review checklist and a dependency update routine
