@@ -3,6 +3,8 @@ import { JwtService } from '@nestjs/jwt';
 import { Prisma, TokenType } from '@prisma/client';
 import { compare, hash } from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
+import { audit } from '../common/audit';
+import { AccountService } from './account.service';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../database/prisma.service';
 
@@ -19,6 +21,7 @@ export class AuthService {
     private db: PrismaService,
     private jwt: JwtService,
     private mail: MailService,
+    private account: AccountService,
   ) {}
 
   // Answers the same whether or not the email is taken, so nobody can find out who has an account
@@ -81,6 +84,7 @@ export class AuthService {
       await tx.authToken.deleteMany({ where: { userId: found.userId } });
       return found.userId;
     });
+    await audit(this.db, 'password.reset', id);
     this.log.log(`password reset user=${id}`);
   }
 
@@ -106,7 +110,7 @@ export class AuthService {
     return `${this.mail.siteUrl}/#${name}=${token}`;
   }
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, code?: string) {
     const user = await this.db.user.findUnique({ where: { email: email.toLowerCase() } });
     const ok = await compare(password, user?.password ?? (await dummyHash));
     if (!user || !ok || user.disabled) {
@@ -116,6 +120,9 @@ export class AuthService {
     if (!user.emailVerified && this.mail.verificationRequired) {
       await this.sendVerification(user);
       throw new ForbiddenException('Confirm your email first. We sent you a new link.');
+    }
+    if (user.totpEnabled && !(await this.account.useCode(user, code))) {
+      throw new UnauthorizedException('Enter a new 6-digit code from your authenticator app');
     }
     this.log.log(`login user=${user.id}`);
     const token = await this.jwt.signAsync({ sub: user.id, v: user.tokenVersion });
@@ -137,6 +144,7 @@ export class AuthService {
       data: { password: await hash(newPassword, 12), tokenVersion: { increment: 1 } },
     });
     await this.db.authToken.deleteMany({ where: { userId: id } });
+    await audit(this.db, 'password.changed', id);
     this.log.log(`password changed user=${id}`);
     return this.jwt.signAsync({ sub: id, v: updated.tokenVersion });
   }

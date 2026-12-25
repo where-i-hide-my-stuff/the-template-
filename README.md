@@ -81,18 +81,20 @@ The packages and database image must have been downloaded once before.
 ## Not done (backend)
 
 **Accounts**
-- [ ] Account deletion
-- [ ] Two-factor login and backup codes
-- [ ] Data export
+- [x] Account deletion (personal data erased, order records kept)
+- [x] Two-factor login (screen shown to admins)
+- [ ] Two-factor backup codes
+- [x] Data export
 
 **Security and structure**
-- [ ] Audit log
+- [x] Audit log for account and user changes (`GET /api/users/audit`)
 - [ ] Secret rotation notes
 - [ ] API versioning
 
 **Quality**
 - [ ] Code review checklist and a dependency update routine
-- [ ] Secret scan (Gitleaks), code scan (Semgrep) and a threat model
+- [ ] Secret scan (Gitleaks) and code scan (Semgrep) in CI
+- [ ] Threat model
 
 ## Adding a feature
 
@@ -265,3 +267,9 @@ Ideas: watermelon.sh (components), supahero.io (hero sections), designspells.com
 Customers and contact history, orders (save each order and its lines in one transaction),
 payments, appointment booking, multiple branches, business settings, uploads,
 caching and background jobs, passkeys.
+
+## Lost authenticator
+
+There are no backup codes yet. After checking who is asking, run in the database:
+
+    UPDATE "User" SET "totpEnabled" = false, "totpSecret" = NULL WHERE email = 'admin@example.com';

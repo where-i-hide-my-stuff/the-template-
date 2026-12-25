@@ -1,8 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { IsByteLength, IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsByteLength, IsEmail, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import type { CookieOptions, Request, Response } from 'express';
+import { AccountService } from './account.service';
 import { Public } from './auth.guard';
 import { AuthService } from './auth.service';
 
@@ -15,7 +16,33 @@ class Credentials {
   @IsByteLength(0, 72) // bcrypt ignores anything after 72 bytes
   @ApiProperty()
   password: string;
+
+  @ValidateIf((_, value) => value)
+  @Matches(/^\d{6}$/)
+  @ApiPropertyOptional()
+  code?: string;
 }
+
+class PasswordOnly {
+  @IsString()
+  @IsByteLength(0, 72)
+  @ApiProperty()
+  password: string;
+}
+
+class CodeOnly {
+  @Matches(/^\d{6}$/)
+  @ApiProperty()
+  code: string;
+}
+
+class PasswordAndCode extends PasswordOnly {
+  @Matches(/^\d{6}$/)
+  @ApiProperty()
+  code: string;
+}
+
+type SignedIn = Request & { user: { id: number } };
 
 class PasswordChange {
   @IsString()
@@ -65,7 +92,10 @@ const cookie: CookieOptions = { httpOnly: true, sameSite: 'strict', secure: proc
 
 @Controller('auth')
 export class AuthController {
-  constructor(private auth: AuthService) {}
+  constructor(
+    private auth: AuthService,
+    private account: AccountService,
+  ) {}
 
   @Public()
   @Post('register')
@@ -79,8 +109,8 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   @perMinute(5)
-  async login(@Body() { email, password }: Credentials, @Res({ passthrough: true }) res: Response) {
-    const { token, user } = await this.auth.login(email, password);
+  async login(@Body() { email, password, code }: Credentials, @Res({ passthrough: true }) res: Response) {
+    const { token, user } = await this.auth.login(email, password, code);
     res.cookie('token', token, { ...cookie, maxAge: 86_400_000 });
     return user;
   }
@@ -136,6 +166,44 @@ export class AuthController {
     // Other devices are signed out; this one gets a fresh cookie
     const token = await this.auth.changePassword(req.user.id, currentPassword, newPassword);
     res.cookie('token', token, { ...cookie, maxAge: 86_400_000 });
+    return { ok: true };
+  }
+
+  @Post('2fa/setup')
+  @HttpCode(200)
+  @perMinute(5)
+  setup(@Req() req: SignedIn, @Body() { password }: PasswordOnly) {
+    return this.account.setup(req.user.id, password);
+  }
+
+  @Post('2fa/enable')
+  @HttpCode(200)
+  @perMinute(5)
+  async enable(@Req() req: SignedIn, @Body() { code }: CodeOnly) {
+    await this.account.enable(req.user.id, code);
+    return { ok: true };
+  }
+
+  @Post('2fa/disable')
+  @HttpCode(200)
+  @perMinute(5)
+  async disable(@Req() req: SignedIn, @Body() { password, code }: PasswordAndCode) {
+    await this.account.disable(req.user.id, password, code);
+    return { ok: true };
+  }
+
+  @Get('export')
+  @perMinute(5)
+  exportData(@Req() req: SignedIn) {
+    return this.account.export(req.user.id);
+  }
+
+  @Post('delete')
+  @HttpCode(200)
+  @perMinute(5)
+  async remove(@Req() req: SignedIn, @Body() { password }: PasswordOnly, @Res({ passthrough: true }) res: Response) {
+    await this.account.remove(req.user.id, password);
+    res.clearCookie('token', cookie);
     return { ok: true };
   }
 }

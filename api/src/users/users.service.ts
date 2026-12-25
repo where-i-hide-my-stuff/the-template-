@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { audit } from '../common/audit';
 import type { Page } from '../common/page';
 import { PrismaService } from '../database/prisma.service';
 import type { UserEdit } from './user.dto';
@@ -22,6 +23,11 @@ export class UsersService {
     return { items: rows.slice(0, limit), hasMore: rows.length > limit };
   }
 
+  // Newest first
+  auditLog({ page, limit }: Page) {
+    return this.db.auditLog.findMany({ orderBy: { id: 'desc' }, skip: (page - 1) * limit, take: limit });
+  }
+
   async update(adminId: number, id: number, { role, disabled }: UserEdit) {
     // Stops an admin from locking themselves out
     if (id === adminId) throw new BadRequestException('You cannot change your own account here');
@@ -31,6 +37,7 @@ export class UsersService {
       data: { role, disabled, ...(disabled && { tokenVersion: { increment: 1 } }) },
       select: fields,
     });
+    await audit(this.db, `user.changed role=${user.role} disabled=${user.disabled}`, adminId, id);
     this.log.log(`user=${id} changed by admin=${adminId} role=${user.role} disabled=${user.disabled}`);
     return user;
   }

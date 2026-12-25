@@ -1,0 +1,9 @@
+ALTER TABLE "User" ADD COLUMN "totpSecret" TEXT, ADD COLUMN "totpEnabled" BOOLEAN NOT NULL DEFAULT false, ADD COLUMN "totpLastStep" INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE "AuditLog" (
+    "id" SERIAL NOT NULL,
+    "action" TEXT NOT NULL,
+    "actorId" INTEGER NOT NULL,
+    "targetId" INTEGER NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "AuditLog_pkey" PRIMARY KEY ("id")
+);

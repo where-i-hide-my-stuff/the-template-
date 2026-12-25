@@ -1,0 +1,57 @@
+import { FormEvent, useState } from 'react';
+import { api } from './api';
+
+export function Account({ isAdmin }: { isAdmin: boolean }) {
+  const [secret, setSecret] = useState('');
+  const [message, setMessage] = useState('');
+
+  async function send(e: FormEvent<HTMLFormElement>, path: string, done: (data: { secret: string }) => void) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setMessage('');
+    try {
+      done(await api<{ secret: string }>(path, 'POST', Object.fromEntries(new FormData(form))));
+      form.reset();
+    } catch (err) {
+      setMessage((err as Error).message);
+    }
+  }
+
+  return (
+    <section>
+      {isAdmin && (
+        <>
+          <h2>Two-factor login</h2>
+          <form onSubmit={(e) => send(e, 'auth/2fa/setup', (data) => setSecret(data.secret))}>
+            <input name="password" type="password" aria-label="Password" placeholder="Your password" required />
+            <button>Get a key</button>
+          </form>
+          {secret && (
+            <form onSubmit={(e) => send(e, 'auth/2fa/enable', () => setMessage('Two-factor login is on.'))}>
+              <p>
+                Add this key to your authenticator app (time-based): <code>{secret}</code>
+              </p>
+              <input name="code" aria-label="6-digit code" placeholder="6-digit code" inputMode="numeric" required />
+              <button>Turn on</button>
+            </form>
+          )}
+        </>
+      )}
+      <h2>Your data</h2>
+      <a href="/api/auth/export" download="my-data.json">
+        Download my data
+      </a>
+      <form
+        onSubmit={(e) =>
+          confirm('Delete your account permanently?')
+            ? send(e, 'auth/delete', () => location.reload())
+            : e.preventDefault()
+        }
+      >
+        <input name="password" type="password" aria-label="Password" placeholder="Your password" required />
+        <button>Delete my account</button>
+      </form>
+      {message && <p role="alert">{message}</p>}
+    </section>
+  );
+}
