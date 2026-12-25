@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { Controller, Get, Module, ValidationPipe } from '@nestjs/common';
-import { APP_GUARD, NestFactory } from '@nestjs/core';
-import { JwtModule } from '@nestjs/jwt';
+import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ThrottlerModule } from '@nestjs/throttler';
 import cookieParser from 'cookie-parser';
@@ -9,16 +8,12 @@ import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { AuthController } from './auth.controller';
-import { AuthService } from './auth.service';
-import { AuthGuard, Public } from './auth.guard';
-import { ItemsController } from './items';
-import { PrismaService } from './prisma.service';
+import { Public } from './auth/auth.guard';
+import { AuthModule } from './auth/auth.module';
+import { DatabaseModule } from './database/database.module';
+import { PrismaService } from './database/prisma.service';
+import { ItemsModule } from './items/items.module';
 
-const secret = process.env.JWT_SECRET ?? '';
-if (secret.length < 32 || secret.startsWith('change-me')) {
-  throw new Error('Set JWT_SECRET in .env to a random string of 32+ characters');
-}
 const development = process.env.NODE_ENV === 'development';
 const origin = process.env.APP_ORIGIN || (development ? 'http://localhost:5173' : '');
 if (!origin) throw new Error('Set APP_ORIGIN to the public address of your site, e.g. https://example.com');
@@ -37,11 +32,13 @@ class HealthController {
 
 @Module({
   imports: [
-    JwtModule.register({ secret, signOptions: { expiresIn: '1d' } }),
     ThrottlerModule.forRoot([{ limit: 10, ttl: 60_000 }]),
+    DatabaseModule,
+    AuthModule,
+    // Add new feature modules here
+    ItemsModule,
   ],
-  controllers: [AuthController, HealthController, ItemsController],
-  providers: [PrismaService, AuthService, { provide: APP_GUARD, useClass: AuthGuard }],
+  controllers: [HealthController],
 })
 class AppModule {}
 
