@@ -1,0 +1,31 @@
+// One command for tests: prepares a separate test database, builds, then runs them
+const { execSync } = require('node:child_process');
+
+try {
+  process.loadEnvFile('../.env');
+} catch {}
+
+let testUrl = process.env.TEST_DATABASE_URL;
+if (!testUrl) {
+  // Never the development database: add "_test" to its name
+  const url = new URL(process.env.DATABASE_URL || 'postgresql://app:app@localhost:5432/app');
+  url.pathname += '_test';
+  testUrl = url.toString();
+}
+
+const env = {
+  ...process.env,
+  DATABASE_URL: testUrl,
+  TEST_DATABASE_URL: testUrl,
+  NODE_ENV: 'development',
+  APP_ORIGIN: 'http://localhost:5173',
+};
+const run = (command) => execSync(command, { stdio: 'inherit', env });
+try {
+  run('npx prisma generate');
+  run('npx prisma migrate deploy');
+  run('npx tsc');
+  run('node --test test/api.test.js');
+} catch {
+  process.exit(1);
+}

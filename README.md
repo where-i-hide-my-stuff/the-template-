@@ -70,7 +70,7 @@ The packages and database image must have been downloaded once before.
 **Security and structure**
 - [ ] Rate limits on the other routes
 - [ ] Items database code moved into a service
-- [ ] Production start command, `PORT` and proxy setting
+- [x] Production start command, `PORT`, proxy setting and Dockerfile
 - [ ] Central error handling with error codes
 - [ ] Request logging with request IDs, and an audit log
 - [ ] Database timeouts
@@ -80,7 +80,7 @@ The packages and database image must have been downloaded once before.
 - [ ] API documentation and versioning
 
 **Quality**
-- [ ] CI for build, tests and dependency audit
+- [x] CI for build, tests and dependency audit
 - [ ] Linter and formatter
 - [ ] Unit tests and more API tests, including rate limits
 - [ ] Code review checklist and a dependency update routine
@@ -100,19 +100,24 @@ ownership on every read and change.
 
 ## Tests
 
-Use a separate test database. In PowerShell, from the `api` folder:
+With the database running (`npm run db:up`):
 
-    $env:DATABASE_URL="postgresql://app:app@localhost:5432/app_test"
-    npx prisma migrate deploy
-    $env:TEST_DATABASE_URL=$env:DATABASE_URL
-    Remove-Item Env:DATABASE_URL
     npm test
 
-On Linux/macOS:
+This creates and migrates a separate test database (your database name plus `_test`)
+and never touches your development data. Set `TEST_DATABASE_URL` to use another one.
+CI runs the build, tests, migration check, audit and a Docker start on every push.
 
-    export TEST_DATABASE_URL="postgresql://app:app@localhost:5432/app_test"
-    DATABASE_URL="$TEST_DATABASE_URL" npx prisma migrate deploy
-    npm test
+## Production
+
+    npm run build
+    npm run db:deploy -w api
+    npm start
+
+Or build the `Dockerfile`, which does the migrations at start. One server serves both
+the API and the built website. Set `DATABASE_URL`, `JWT_SECRET`, `APP_ORIGIN` and,
+behind a proxy, `TRUST_PROXY=1`. Put it behind HTTPS: the login cookie needs it.
+Create the first admin with `node api/dist/seed.js` (needs `ADMIN_EMAIL` and `ADMIN_PASSWORD`).
 
 ## For each project: frontend
 
@@ -130,7 +135,7 @@ Ideas: watermelon.sh (components), supahero.io (hero sections), designspells.com
 ## For each project: before going live
 
 - [ ] Domain, HTTPS redirect and security headers for the web page
-- [ ] Dockerfile or host settings, and a staging environment
+- [ ] Host settings and a staging environment
 - [ ] Automatic backups, a tested restore and a rollback plan
 - [ ] Error monitoring, uptime alerts and cost alerts
 - [ ] Privacy policy, terms and business details; cookie and refund policies where needed

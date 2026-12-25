@@ -1,5 +1,5 @@
-import { Body, ConflictException, Controller, Delete, Get, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
-import { Transform } from 'class-transformer';
+import { Body, ConflictException, Controller, Delete, Get, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common';
+import { Transform, Type } from 'class-transformer';
 import { IsInt, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { Roles } from './auth.guard';
 import { Page } from './page';
@@ -12,6 +12,12 @@ class ItemInput {
 
   @IsInt() @Min(0) @Max(100_000_000)
   priceCents: number;
+}
+
+class IdParam {
+  // Larger numbers do not fit in the database column
+  @Type(() => Number) @IsInt() @Min(1) @Max(2147483647)
+  id: number;
 }
 
 class ItemEdit extends ItemInput {
@@ -36,7 +42,7 @@ export class ItemsController {
 
   @Patch(':id')
   @Roles('ADMIN', 'STAFF')
-  async update(@Param('id', ParseIntPipe) id: number, @Body() { version, ...data }: ItemEdit) {
+  async update(@Param() { id }: IdParam, @Body() { version, ...data }: ItemEdit) {
     // Only save if nobody changed the item since it was loaded
     const { count } = await this.db.item.updateMany({ where: { id, version }, data: { ...data, version: { increment: 1 } } });
     if (!count) throw new ConflictException('Item was changed or deleted. Reload and try again.');
@@ -45,7 +51,7 @@ export class ItemsController {
 
   @Delete(':id')
   @Roles('ADMIN', 'STAFF')
-  async remove(@Param('id', ParseIntPipe) id: number) {
+  async remove(@Param() { id }: IdParam) {
     const { count } = await this.db.item.deleteMany({ where: { id } });
     if (!count) throw new NotFoundException();
     return { ok: true };
