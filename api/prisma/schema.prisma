@@ -29,6 +29,9 @@ model User {
   tokenVersion Int @default(0)
   disabled Boolean @default(false)
   emailVerified Boolean @default(false)
+  totpSecret String?
+  totpEnabled Boolean @default(false)
+  totpLastStep Int @default(0)
   tokens AuthToken[]
   orders Order[]
   createdAt DateTime @default(now())
@@ -81,4 +84,13 @@ model OrderLine {
   quantity   Int
 
   @@index([orderId])
+}
+
+// Who did what. No relation to User, so entries stay when an account is removed.
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  action    String
+  actorId   Int
+  targetId  Int
+  createdAt DateTime @default(now())
 }
