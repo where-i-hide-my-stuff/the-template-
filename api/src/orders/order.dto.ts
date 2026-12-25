@@ -1,0 +1,31 @@
+import { OrderStatus } from '@prisma/client';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsIn, IsInt, Max, Min, ValidateNested } from 'class-validator';
+
+export class OrderLineInput {
+  @IsInt() @Min(1) @Max(2147483647)
+  itemId: number;
+
+  @IsInt() @Min(1) @Max(1000)
+  quantity: number;
+}
+
+// Only item ids and quantities: prices and the owner always come from the server
+export class OrderInput {
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ArrayUnique((line: OrderLineInput) => line?.itemId)
+  @ValidateNested({ each: true })
+  @Type(() => OrderLineInput)
+  lines: OrderLineInput[];
+}
+
+export class OrderStatusInput {
+  @IsIn([OrderStatus.PAID, OrderStatus.CANCELLED])
+  status: OrderStatus;
+}
+
+export class OrderId {
+  @Type(() => Number) @IsInt() @Min(1) @Max(2147483647)
+  id: number;
+}

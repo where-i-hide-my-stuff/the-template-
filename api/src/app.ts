@@ -1,8 +1,8 @@
 import 'reflect-metadata';
 import { Controller, Get, Module, ValidationPipe } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
+import { APP_GUARD, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { SkipThrottle, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
@@ -14,6 +14,8 @@ import { DatabaseModule } from './database/database.module';
 import { PrismaService } from './database/prisma.service';
 import { ErrorFilter } from './common/error.filter';
 import { ItemsModule } from './items/items.module';
+import { OrdersModule } from './orders/orders.module';
+import { requestLog } from './common/request-log';
 import { UsersModule } from './users/users.module';
 
 const development = process.env.NODE_ENV === 'development';
@@ -21,6 +23,7 @@ const origin = process.env.APP_ORIGIN || (development ? 'http://localhost:5173' 
 if (!origin) throw new Error('Set APP_ORIGIN to the public address of your site, e.g. https://example.com');
 
 @Public()
+@SkipThrottle()
 @Controller('health')
 class HealthController {
   constructor(private db: PrismaService) {}
@@ -34,14 +37,17 @@ class HealthController {
 
 @Module({
   imports: [
-    ThrottlerModule.forRoot([{ limit: 10, ttl: 60_000 }]),
+    // Every route: this many requests per minute per IP. Sensitive routes set lower limits
+    ThrottlerModule.forRoot([{ limit: Number(process.env.RATE_LIMIT || 100), ttl: 60_000 }]),
     DatabaseModule,
     AuthModule,
     UsersModule,
     // Add new feature modules here
     ItemsModule,
+    OrdersModule,
   ],
   controllers: [HealthController],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 class AppModule {}
 
@@ -50,6 +56,7 @@ export async function createApp() {
   // Behind a proxy, set TRUST_PROXY to the number of proxies so rate limits see the real client IP
   if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
   app.setGlobalPrefix('api');
+  app.use(requestLog);
   app.use(helmet());
   // CSRF defense: changes must be JSON and, when a browser sends Origin, come from our site
   app.use((req: Request, res: Response, next: NextFunction) => {

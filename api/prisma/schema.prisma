@@ -13,6 +13,7 @@ enum Role {
 }
 
 model Item {
+  orderLines OrderLine[]
   id         Int      @id @default(autoincrement())
   name       String
   priceCents Int
@@ -27,5 +28,57 @@ model User {
   role      Role     @default(CUSTOMER)
   tokenVersion Int @default(0)
   disabled Boolean @default(false)
+  emailVerified Boolean @default(false)
+  tokens AuthToken[]
+  orders Order[]
   createdAt DateTime @default(now())
+}
+
+enum TokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+// One-time links sent by email. Only the hash of each token is stored.
+model AuthToken {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      TokenType
+  tokenHash String    @unique
+  expiresAt DateTime
+
+  @@index([userId])
+}
+
+enum OrderStatus {
+  NEW
+  PAID
+  CANCELLED
+}
+
+model Order {
+  id         Int         @id @default(autoincrement())
+  userId     Int
+  user       User        @relation(fields: [userId], references: [id])
+  status     OrderStatus @default(NEW)
+  totalCents Int
+  createdAt  DateTime    @default(now())
+  lines      OrderLine[]
+
+  @@index([userId])
+}
+
+model OrderLine {
+  id         Int    @id @default(autoincrement())
+  orderId    Int
+  order      Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  itemId     Int?
+  item       Item?  @relation(fields: [itemId], references: [id], onDelete: SetNull)
+  // Copied from the item, so old orders do not change when the item does
+  name       String
+  priceCents Int
+  quantity   Int
+
+  @@index([orderId])
 }

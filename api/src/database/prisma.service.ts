@@ -5,7 +5,17 @@ import { PrismaClient } from '@prisma/client';
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor() {
-    super({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+    // A slow or stuck query is stopped instead of freezing the app
+    const timeout = Number(process.env.DB_TIMEOUT_MS || 10_000);
+    super({
+      adapter: new PrismaPg({
+        connectionString: process.env.DATABASE_URL,
+        connectionTimeoutMillis: 5_000,
+        statement_timeout: timeout,
+        query_timeout: timeout + 1_000,
+        idle_in_transaction_session_timeout: timeout,
+      }),
+    });
   }
 
   async onModuleDestroy() {

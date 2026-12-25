@@ -19,13 +19,15 @@ const env = {
   TEST_DATABASE_URL: testUrl,
   NODE_ENV: 'development',
   APP_ORIGIN: 'http://localhost:5173',
+  // Tests never send real email
+  SMTP_URL: '',
 };
 const run = (command) => execSync(command, { stdio: 'inherit', env });
 try {
   run('npx prisma generate');
   run('npx prisma migrate deploy');
   run('npx tsc');
-  run('node --test test/api.test.js');
+  run('node --test test/api.test.js test/unit.test.js');
 } catch {
   process.exit(1);
 }

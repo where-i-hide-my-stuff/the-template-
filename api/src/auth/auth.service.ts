@@ -1,26 +1,101 @@
-import { BadRequestException, ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Prisma } from '@prisma/client';
+import { Prisma, TokenType } from '@prisma/client';
 import { compare, hash } from 'bcryptjs';
+import { createHash, randomBytes } from 'node:crypto';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../database/prisma.service';
 
 // Compared against when the email is unknown, so both cases take the same time
 const dummyHash = hash('not-a-real-password', 12);
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+const badLink = () => new BadRequestException('This link is invalid or has expired');
 
 @Injectable()
 export class AuthService {
   private log = new Logger('Auth');
 
-  constructor(private db: PrismaService, private jwt: JwtService) {}
+  constructor(private db: PrismaService, private jwt: JwtService, private mail: MailService) {}
 
+  // Answers the same whether or not the email is taken, so nobody can find out who has an account
   async register(email: string, password: string) {
+    const address = email.toLowerCase();
+    const passwordHash = await hash(password, 12);
     try {
-      const user = await this.db.user.create({ data: { email: email.toLowerCase(), password: await hash(password, 12) } });
+      const user = await this.db.user.create({ data: { email: address, password: passwordHash } });
       this.log.log(`register user=${user.id}`);
+      if (this.mail.verificationRequired) await this.sendVerification(user);
     } catch (e: unknown) {
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('Email already registered');
-      throw e;
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
+      const user = await this.db.user.findUniqueOrThrow({ where: { email: address } });
+      if (!user.emailVerified && this.mail.verificationRequired) await this.sendVerification(user);
+      else this.mail.send(address, 'You already have an account', 'Sign in, or use "Forgot password" if you need to.');
     }
+  }
+
+  // The password is asked again, so a link cannot activate an account that someone else created
+  async verifyEmail(token: string, password: string) {
+    const tokenHash = sha256(token);
+    const found = await this.db.authToken.findFirst({
+      where: { tokenHash, type: 'VERIFY_EMAIL', expiresAt: { gt: new Date() } },
+      include: { user: true },
+    });
+    if (!found) throw badLink();
+    if (!(await compare(password, found.user.password))) {
+      throw new BadRequestException('Wrong password. Use "Forgot password" to set a new one.');
+    }
+    await this.db.$transaction([
+      this.db.user.update({ where: { id: found.userId }, data: { emailVerified: true } }),
+      this.db.authToken.deleteMany({ where: { userId: found.userId, type: 'VERIFY_EMAIL' } }),
+    ]);
+    this.log.log(`email verified user=${found.userId}`);
+  }
+
+  async forgotPassword(email: string) {
+    const user = await this.db.user.findUnique({ where: { email: email.toLowerCase() } });
+    if (!user || user.disabled) return;
+    const link = await this.createLink(user.id, 'RESET_PASSWORD', 'reset', 1);
+    this.mail.send(user.email, 'Reset your password', `Set a new password (the link works for 1 hour):\n${link}`);
+  }
+
+  async resetPassword(token: string, newPassword: string) {
+    const password = await hash(newPassword, 12);
+    const tokenHash = sha256(token);
+    const id = await this.db.$transaction(async (tx) => {
+      const found = await tx.authToken.findFirst({
+        where: { tokenHash, type: 'RESET_PASSWORD', expiresAt: { gt: new Date() } },
+      });
+      if (!found) throw badLink();
+      // Deleting first makes the link work only once, even if used twice at the same moment
+      const { count } = await tx.authToken.deleteMany({ where: { id: found.id } });
+      if (!count) throw badLink();
+      // Reading the email also proves the address is theirs
+      await tx.user.update({
+        where: { id: found.userId },
+        data: { password, emailVerified: true, tokenVersion: { increment: 1 } },
+      });
+      await tx.authToken.deleteMany({ where: { userId: found.userId } });
+      return found.userId;
+    });
+    this.log.log(`password reset user=${id}`);
+  }
+
+  private async sendVerification(user: { id: number; email: string }) {
+    const link = await this.createLink(user.id, 'VERIFY_EMAIL', 'verify', 24);
+    this.mail.send(user.email, 'Confirm your email', `Open this link to activate your account (works for 24 hours):\n${link}`);
+  }
+
+  private async createLink(userId: number, type: TokenType, name: string, hours: number) {
+    const token = randomBytes(32).toString('base64url');
+    // Only the newest link of each kind works
+    await this.db.$transaction([
+      this.db.authToken.deleteMany({ where: { userId, type } }),
+      this.db.authToken.create({
+        data: { userId, type, tokenHash: sha256(token), expiresAt: new Date(Date.now() + hours * 3_600_000) },
+      }),
+    ]);
+    // After # the token stays in the browser and out of server logs
+    return `${this.mail.siteUrl}/#${name}=${token}`;
   }
 
   async login(email: string, password: string) {
@@ -29,6 +104,10 @@ export class AuthService {
     if (!user || !ok || user.disabled) {
       this.log.warn(`login failed user=${user?.id ?? 'unknown'}`);
       throw new UnauthorizedException('Incorrect email or password');
+    }
+    if (!user.emailVerified && this.mail.verificationRequired) {
+      await this.sendVerification(user);
+      throw new ForbiddenException('Confirm your email first. We sent you a new link.');
     }
     this.log.log(`login user=${user.id}`);
     const token = await this.jwt.signAsync({ sub: user.id, v: user.tokenVersion });
@@ -48,6 +127,7 @@ export class AuthService {
       where: { id },
       data: { password: await hash(newPassword, 12), tokenVersion: { increment: 1 } },
     });
+    await this.db.authToken.deleteMany({ where: { userId: id } });
     this.log.log(`password changed user=${id}`);
     return this.jwt.signAsync({ sub: id, v: updated.tokenVersion });
   }
