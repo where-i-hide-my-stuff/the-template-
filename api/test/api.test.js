@@ -14,9 +14,9 @@ before(async () => {
 });
 after(() => app.close());
 
-const call = (path, { body, cookie, headers } = {}) =>
+const call = (path, { body, cookie, headers, method } = {}) =>
   fetch(url + path, {
-    method: body ? 'POST' : 'GET',
+    method: method ?? (body ? 'POST' : 'GET'),
     headers: { 'Content-Type': 'application/json', ...(cookie && { Cookie: cookie }), ...headers },
     body: body && JSON.stringify(body),
   });
@@ -36,6 +36,20 @@ test('register, login, roles, logout', async () => {
   const cookie = login.headers.get('set-cookie').split(';')[0];
   assert.equal((await call('auth/me', { cookie })).status, 200);
   assert.equal((await call('auth/users', { cookie })).status, 403);
+
+  // Items: a customer can read but not create
+  const item = { name: 'Coffee', priceCents: 250 };
+  assert.equal((await call('items', { cookie })).status, 200);
+  assert.equal((await call('items', { cookie, body: item })).status, 403);
+
+  // Roles are read from the database, so promoting applies at once
+  await app.get(require('../dist/prisma.service').PrismaService).user.update({ where: { email }, data: { role: 'ADMIN' } });
+  const made = await (await call('items', { cookie, body: item })).json();
+  const edit = { ...item, priceCents: 300, version: made.version };
+  const path = `items/${made.id}`;
+  assert.equal((await call(path, { cookie, body: edit, method: 'PATCH' })).status, 200);
+  assert.equal((await call(path, { cookie, body: edit, method: 'PATCH' })).status, 409);
+  assert.equal((await call(path, { cookie, method: 'DELETE' })).status, 200);
   assert.equal((await call('auth/logout', { cookie, body: {} })).status, 200);
   assert.equal((await call('auth/me', { cookie })).status, 401);
 });

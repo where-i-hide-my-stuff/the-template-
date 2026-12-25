@@ -49,6 +49,13 @@ The packages and the database image must have been downloaded once before.
 | `GET /api/auth/users?page=1&limit=20` | Admin |
 | `GET /api/health` | Anyone |
 
+## Adding a feature
+
+Copy the items example: a model in `schema.prisma` and a migration, `api/src/items.ts`
+(register the controller in `app.ts`), `web/src/Items.tsx` and a test.
+Every route requires sign-in unless marked `@Public()`. Limit a route or a whole
+controller with `@Roles(...)`.
+
 ## Project layout
 
     api/src        backend code

@@ -1,0 +1,60 @@
+import { FormEvent, useEffect, useState } from 'react';
+import { api } from './api';
+
+type Item = { id: number; name: string; priceCents: number; version: number };
+
+export function Items({ canEdit }: { canEdit: boolean }) {
+  const [items, setItems] = useState<Item[]>([]);
+  const [editing, setEditing] = useState<Item | null>(null);
+  const [error, setError] = useState('');
+
+  const load = () => api<Item[]>('items?limit=100').then(setItems);
+  const run = (work: Promise<unknown>) => {
+    setError('');
+    return work.then(load).catch((e: Error) => setError(e.message));
+  };
+
+  useEffect(() => {
+    run(Promise.resolve());
+  }, []);
+
+  function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const fields = new FormData(form);
+    const item = { name: String(fields.get('name')), priceCents: Math.round(Number(fields.get('price')) * 100) };
+    const request = editing
+      ? api(`items/${editing.id}`, 'PATCH', { ...item, version: editing.version })
+      : api('items', 'POST', item);
+    run(request.then(() => { form.reset(); setEditing(null); }));
+  }
+
+  return (
+    <section>
+      <h2>Items</h2>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>
+            {item.name}: {(item.priceCents / 100).toFixed(2)}
+            {canEdit && (
+              <>
+                {' '}
+                <button onClick={() => setEditing(item)}>Edit</button>
+                <button onClick={() => run(api(`items/${item.id}`, 'DELETE'))}>Delete</button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {canEdit && (
+        <form key={editing?.id ?? 'new'} onSubmit={save}>
+          <input name="name" placeholder="Name" maxLength={100} required defaultValue={editing?.name} />
+          <input name="price" type="number" step="0.01" min="0" placeholder="Price" required
+            defaultValue={editing ? editing.priceCents / 100 : ''} />
+          <button>{editing ? 'Save' : 'Add item'}</button>
+        </form>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}

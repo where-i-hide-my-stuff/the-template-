@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Role } from '@prisma/client';
 import { PrismaService } from './prisma.service';
 
+export const Public = () => SetMetadata('public', true);
 export const Roles = (...roles: Role[]) => SetMetadata('roles', roles);
 
 @Injectable()
@@ -11,6 +12,8 @@ export class AuthGuard implements CanActivate {
   constructor(private jwt: JwtService, private db: PrismaService, private reflector: Reflector) {}
 
   async canActivate(context: ExecutionContext) {
+    const targets = [context.getHandler(), context.getClass()];
+    if (this.reflector.getAllAndOverride('public', targets)) return true;
     const req = context.switchToHttp().getRequest();
     let id: number;
     let v: number;
@@ -23,7 +26,7 @@ export class AuthGuard implements CanActivate {
     const user = await this.db.user.findUnique({ where: { id }, select: { id: true, email: true, role: true, tokenVersion: true } });
     if (!user || user.tokenVersion !== v) throw new UnauthorizedException();
     req.user = { id: user.id, email: user.email, role: user.role };
-    const roles = this.reflector.get<Role[] | undefined>('roles', context.getHandler());
+    const roles = this.reflector.getAllAndOverride<Role[] | undefined>('roles', targets);
     return !roles || roles.includes(user.role);
   }
 }

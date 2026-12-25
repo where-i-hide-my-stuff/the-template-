@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { Prisma } from '@prisma/client';
 import { compare, hash } from 'bcryptjs';
 import { PrismaService } from './prisma.service';
 
@@ -16,8 +17,8 @@ export class AuthService {
     try {
       const user = await this.db.user.create({ data: { email: email.toLowerCase(), password: await hash(password, 12) } });
       this.log.log(`register user=${user.id}`);
-    } catch (e: any) {
-      if (e.code === 'P2002') throw new ConflictException('Email already registered');
+    } catch (e: unknown) {
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('Email already registered');
       throw e;
     }
   }

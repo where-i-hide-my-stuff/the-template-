@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Controller, Get, Module, ValidationPipe } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
+import { APP_GUARD, NestFactory } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -9,6 +9,8 @@ import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { AuthGuard, Public } from './auth.guard';
+import { ItemsController } from './items';
 import { PrismaService } from './prisma.service';
 
 const secret = process.env.JWT_SECRET ?? '';
@@ -17,6 +19,7 @@ if (secret.length < 32 || secret.startsWith('change-me')) {
 }
 const origin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
 
+@Public()
 @Controller('health')
 class HealthController {
   constructor(private db: PrismaService) {}
@@ -33,8 +36,8 @@ class HealthController {
     JwtModule.register({ secret, signOptions: { expiresIn: '1d' } }),
     ThrottlerModule.forRoot([{ limit: 10, ttl: 60_000 }]),
   ],
-  controllers: [AuthController, HealthController],
-  providers: [PrismaService, AuthService],
+  controllers: [AuthController, HealthController, ItemsController],
+  providers: [PrismaService, AuthService, { provide: APP_GUARD, useClass: AuthGuard }],
 })
 class AppModule {}
 

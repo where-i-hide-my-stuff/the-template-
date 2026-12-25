@@ -12,6 +12,14 @@ enum Role {
   CUSTOMER
 }
 
+model Item {
+  id         Int      @id @default(autoincrement())
+  name       String
+  priceCents Int
+  version    Int      @default(0)
+  createdAt  DateTime @default(now())
+}
+
 model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique

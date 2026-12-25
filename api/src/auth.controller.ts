@@ -1,9 +1,9 @@
 import { Body, Controller, Get, HttpCode, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import { Type } from 'class-transformer';
-import { IsEmail, IsInt, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsByteLength, IsEmail, MinLength } from 'class-validator';
 import type { CookieOptions, Request, Response } from 'express';
-import { AuthGuard, Roles } from './auth.guard';
+import { Public, Roles } from './auth.guard';
+import { Page } from './page';
 import { AuthService } from './auth.service';
 
 class Credentials {
@@ -11,24 +11,17 @@ class Credentials {
   email: string;
 
   @MinLength(8)
-  @MaxLength(72)
+  @IsByteLength(0, 72) // bcrypt ignores anything after 72 bytes
   password: string;
 }
 
 const cookie: CookieOptions = { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV !== 'development' };
 
-class Page {
-  @Type(() => Number) @IsInt() @Min(1) @Max(100000)
-  page: number = 1;
-
-  @Type(() => Number) @IsInt() @Min(1) @Max(100)
-  limit: number = 20;
-}
-
 @Controller('auth')
 export class AuthController {
   constructor(private auth: AuthService) {}
 
+  @Public()
   @Post('register')
   @UseGuards(ThrottlerGuard)
   async register(@Body() { email, password }: Credentials) {
@@ -36,6 +29,7 @@ export class AuthController {
     return { ok: true };
   }
 
+  @Public()
   @Post('login')
   @HttpCode(200)
   @UseGuards(ThrottlerGuard)
@@ -48,7 +42,6 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(200)
-  @UseGuards(AuthGuard)
   async logout(@Req() req: Request & { user: { id: number } }, @Res({ passthrough: true }) res: Response) {
     await this.auth.logout(req.user.id);
     res.clearCookie('token', cookie);
@@ -56,13 +49,11 @@ export class AuthController {
   }
 
   @Get('me')
-  @UseGuards(AuthGuard)
   me(@Req() req: Request & { user: unknown }) {
     return req.user;
   }
 
   @Get('users')
-  @UseGuards(AuthGuard)
   @Roles('ADMIN')
   users(@Query() { page, limit }: Page) {
     return this.auth.users(page, limit);
