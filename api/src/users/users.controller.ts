@@ -15,6 +15,11 @@ export class UsersController {
     return this.users.list(page);
   }
 
+  @Get('audit')
+  audit(@Query() page: Page) {
+    return this.users.auditLog(page);
+  }
+
   @Patch(':id')
   update(@Req() req: { user: { id: number } }, @Param() { id }: UserId, @Body() changes: UserEdit) {
     return this.users.update(req.user.id, id, changes);

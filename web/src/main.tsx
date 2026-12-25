@@ -4,6 +4,7 @@ import { api, User } from './api';
 import { Items } from './Items';
 import { EmailLink } from './EmailLink';
 import { Password } from './Password';
+import { Account } from './Account';
 import { Users } from './Users';
 import './styles.css';
 
@@ -77,6 +78,7 @@ function App() {
         <Items canEdit={user.role !== 'CUSTOMER'} />
         {user.role === 'ADMIN' && <Users myEmail={user.email} />}
         <Password />
+        <Account isAdmin={user.role === 'ADMIN'} />
       </main>
     );
 
@@ -86,6 +88,7 @@ function App() {
       <form onSubmit={submit}>
         <input name="email" type="email" placeholder="Email" required />
         <input name="password" type="password" placeholder="Password (8+ characters)" minLength={8} required />
+        <input name="code" aria-label="2FA code" placeholder="2FA code (only if turned on)" inputMode="numeric" />
         <button value="login">Sign in</button>
         <button value="register">Create account</button>
         <button type="button" onClick={(e) => forgot(String(new FormData(e.currentTarget.form!).get('email')))}>

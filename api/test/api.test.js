@@ -279,6 +279,34 @@ test('the API documentation lists routes and input fields', async () => {
   assert.ok(doc.components.schemas.OrderInput.properties.lines);
 });
 
+test('two-factor login, data export, account deletion and audit log', async () => {
+  const db = app.get(require('../dist/database/prisma.service').PrismaService);
+  const { totp } = require('../dist/auth/totp');
+  const address = `z${email}`;
+  await call('auth/register', { body: { email: address, password } });
+  await db.user.update({ where: { email: address }, data: { emailVerified: true } });
+  const signIn = (code) => call('auth/login', { body: { email: address, password, code } });
+  const cookie = (await signIn()).headers.get('set-cookie').split(';')[0];
+
+  const { secret } = await (await call('auth/2fa/setup', { cookie, body: { password } })).json();
+  const step = Math.floor(Date.now() / 30_000);
+  assert.equal((await call('auth/2fa/enable', { cookie, body: { code: totp(secret, step) } })).status, 200);
+  assert.equal((await signIn()).status, 401);
+  assert.equal((await signIn(totp(secret, step))).status, 401); // a used code is refused
+  assert.equal((await signIn(totp(secret, step + 1))).status, 200);
+
+  const data = await (await call('auth/export', { cookie })).json();
+  assert.equal(data.account.email, address);
+  assert.equal(data.account.password, undefined);
+
+  assert.equal((await call('users/audit', { cookie })).status, 403);
+  assert.equal((await call('auth/delete', { cookie, body: { password: 'wrong-one' } })).status, 400);
+  assert.equal((await call('auth/delete', { cookie, body: { password } })).status, 200);
+  assert.equal((await call('auth/me', { cookie })).status, 401);
+  assert.equal(await db.user.findUnique({ where: { email: address } }), null);
+  assert.ok(await db.auditLog.findFirst({ where: { action: 'account.deleted' } }));
+});
+
 test('health and security headers', async () => {
   const res = await call('health');
   assert.equal(res.status, 200);
