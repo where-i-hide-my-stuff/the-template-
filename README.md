@@ -48,6 +48,10 @@ The packages and the database image must have been downloaded once before.
 | `GET /api/auth/me` | Signed in |
 | `GET /api/auth/users?page=1&limit=20` | Admin |
 | `GET /api/health` | Anyone |
+| `GET /api/items?page=1&limit=20` | Signed in |
+| `POST /api/items` | Admin, staff |
+| `PATCH /api/items/:id` | Admin, staff |
+| `DELETE /api/items/:id` | Admin, staff |
 
 ## Adding a feature
 
@@ -67,6 +71,7 @@ controller with `@Roles(...)`.
 
 Use a separate test database, with migrations applied:
 
+    set TEST_DATABASE_URL=postgresql://...   (Linux/macOS: export)
     npm test -w api
 
 ## Roadmap

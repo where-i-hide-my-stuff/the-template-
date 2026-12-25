@@ -2,6 +2,8 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 
+if (!process.env.TEST_DATABASE_URL) throw new Error('Set TEST_DATABASE_URL');
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 process.env.JWT_SECRET = 'test-only-secret-0123456789abcdefghij';
 let app, url;
 const email = `t${Date.now()}@example.com`;
@@ -45,6 +47,7 @@ test('register, login, roles, logout', async () => {
   // Roles are read from the database, so promoting applies at once
   await app.get(require('../dist/prisma.service').PrismaService).user.update({ where: { email }, data: { role: 'ADMIN' } });
   const made = await (await call('items', { cookie, body: item })).json();
+  assert.equal((await call('items', { cookie, body: { ...item, name: '   ' } })).status, 400);
   const edit = { ...item, priceCents: 300, version: made.version };
   const path = `items/${made.id}`;
   assert.equal((await call(path, { cookie, body: edit, method: 'PATCH' })).status, 200);

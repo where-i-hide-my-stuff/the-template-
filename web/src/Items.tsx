@@ -11,7 +11,13 @@ export function Items({ canEdit }: { canEdit: boolean }) {
   const load = () => api<Item[]>('items?limit=100').then(setItems);
   const run = (work: Promise<unknown>) => {
     setError('');
-    return work.then(load).catch((e: Error) => setError(e.message));
+    return work.then(load).catch((e: Error) => {
+      setError(e.message);
+      if (e.message.startsWith('Item was changed')) {
+        setEditing(null);
+        load().catch(() => {});
+      }
+    });
   };
 
   useEffect(() => {
@@ -40,7 +46,7 @@ export function Items({ canEdit }: { canEdit: boolean }) {
               <>
                 {' '}
                 <button onClick={() => setEditing(item)}>Edit</button>
-                <button onClick={() => run(api(`items/${item.id}`, 'DELETE'))}>Delete</button>
+                <button onClick={() => confirm(`Delete ${item.name}?`) && run(api(`items/${item.id}`, 'DELETE'))}>Delete</button>
               </>
             )}
           </li>
