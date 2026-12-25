@@ -54,6 +54,7 @@ The packages and database image must have been downloaded once before.
 - [x] Database query timeouts
 - [x] Orders example: users see only their own, saved in one transaction
 - [x] Linter, formatter, unit and API tests
+- [x] API documentation page in development
 - [x] Huge item IDs are refused instead of causing a server error
 
 **Running and delivery**
@@ -87,7 +88,7 @@ The packages and database image must have been downloaded once before.
 **Security and structure**
 - [ ] Audit log
 - [ ] Secret rotation notes
-- [ ] API documentation and versioning
+- [ ] API versioning
 
 **Quality**
 - [ ] Code review checklist and a dependency update routine
@@ -137,6 +138,12 @@ Or build the `Dockerfile`, which does the migrations at start. One server serves
 the API and the built website. Set `DATABASE_URL`, `JWT_SECRET`, `APP_ORIGIN` and,
 behind a proxy, `TRUST_PROXY=1`. Put it behind HTTPS: the login cookie needs it.
 Create the first admin with `node api/dist/seed.js` (needs `ADMIN_EMAIL` and `ADMIN_PASSWORD`).
+
+## API documentation
+
+With `npm run dev`, open http://localhost:5173/api/docs to see and try every route.
+Sign in there with `POST /api/auth/login` first. It is switched off in production.
+New input fields need `@ApiProperty()` to show up.
 
 ## Email
 
@@ -189,7 +196,8 @@ What a good backend for a website needs. Checked = already in this template.
 - [x] Users cannot set their own role
 - [x] Correct status codes
 - [x] Long lists split into pages
-- [ ] API documentation and versions
+- [x] API documentation (development only)
+- [ ] API versions
 
 **Login and access**
 - [x] Password hashing (bcrypt; Argon2 is stronger)

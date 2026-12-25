@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { OrderStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsIn, IsInt, Max, Min, ValidateNested } from 'class-validator';
@@ -6,11 +7,13 @@ export class OrderLineInput {
   @IsInt()
   @Min(1)
   @Max(2147483647)
+  @ApiProperty()
   itemId: number;
 
   @IsInt()
   @Min(1)
   @Max(1000)
+  @ApiProperty()
   quantity: number;
 }
 
@@ -21,11 +24,13 @@ export class OrderInput {
   @ArrayUnique((line: OrderLineInput) => line?.itemId)
   @ValidateNested({ each: true })
   @Type(() => OrderLineInput)
+  @ApiProperty({ type: [OrderLineInput] })
   lines: OrderLineInput[];
 }
 
 export class OrderStatusInput {
   @IsIn([OrderStatus.PAID, OrderStatus.CANCELLED])
+  @ApiProperty({ enum: [OrderStatus.PAID, OrderStatus.CANCELLED] })
   status: OrderStatus;
 }
 
@@ -34,5 +39,6 @@ export class OrderId {
   @IsInt()
   @Min(1)
   @Max(2147483647)
+  @ApiProperty()
   id: number;
 }

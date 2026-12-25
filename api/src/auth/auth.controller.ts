@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { IsByteLength, IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
@@ -7,45 +8,54 @@ import { AuthService } from './auth.service';
 
 class Credentials {
   @IsEmail()
+  @ApiProperty()
   email: string;
 
   @MinLength(8)
   @IsByteLength(0, 72) // bcrypt ignores anything after 72 bytes
+  @ApiProperty()
   password: string;
 }
 
 class PasswordChange {
   @IsString()
   @IsByteLength(0, 72)
+  @ApiProperty()
   currentPassword: string;
 
   @MinLength(8)
   @IsByteLength(0, 72)
+  @ApiProperty()
   newPassword: string;
 }
 
 class EmailOnly {
   @IsEmail()
+  @ApiProperty()
   email: string;
 }
 
 class Verify {
   @IsString()
   @MaxLength(100)
+  @ApiProperty()
   token: string;
 
   @IsString()
   @IsByteLength(0, 72)
+  @ApiProperty()
   password: string;
 }
 
 class Reset {
   @IsString()
   @MaxLength(100)
+  @ApiProperty()
   token: string;
 
   @MinLength(8)
   @IsByteLength(0, 72)
+  @ApiProperty()
   newPassword: string;
 }
 
