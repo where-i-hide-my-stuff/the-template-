@@ -9,7 +9,9 @@
     "dev": "concurrently \"npm run dev -w api\" \"npm run dev -w web\"",
     "build": "npm run build -w api && npm run build -w web",
     "db:up": "docker compose up -d",
-    "db:setup": "npm run db:setup -w api"
+    "db:setup": "npm run db:setup -w api",
+    "start": "node --env-file-if-exists=.env api/dist/main.js",
+    "test": "npm test -w api"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
@@ -17,5 +19,8 @@
   "overrides": {
     "effect": "^3.22.1",
     "mysql2": "^3.27.0"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }

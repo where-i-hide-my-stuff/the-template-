@@ -7,6 +7,8 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthGuard, Public } from './auth.guard';
@@ -17,7 +19,9 @@ const secret = process.env.JWT_SECRET ?? '';
 if (secret.length < 32 || secret.startsWith('change-me')) {
   throw new Error('Set JWT_SECRET in .env to a random string of 32+ characters');
 }
-const origin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
+const development = process.env.NODE_ENV === 'development';
+const origin = process.env.APP_ORIGIN || (development ? 'http://localhost:5173' : '');
+if (!origin) throw new Error('Set APP_ORIGIN to the public address of your site, e.g. https://example.com');
 
 @Public()
 @Controller('health')
@@ -43,6 +47,8 @@ class AppModule {}
 
 export async function createApp() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Behind a proxy, set TRUST_PROXY to the number of proxies so rate limits see the real client IP
+  if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
   app.setGlobalPrefix('api');
   app.use(helmet());
   // CSRF defense: changes must be JSON and, when a browser sends Origin, come from our site
@@ -55,6 +61,18 @@ export async function createApp() {
   });
   app.use(cookieParser());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  if (!development) serveWebsite(app);
   app.enableShutdownHooks();
   return app;
+}
+
+// In production the API also serves the built frontend (web/dist)
+function serveWebsite(app: NestExpressApplication) {
+  const dist = join(__dirname, '../../web/dist');
+  if (!existsSync(dist)) return;
+  app.useStaticAssets(dist);
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'GET' || /^\/api(\/|$)/i.test(req.path) || !req.accepts('html')) return next();
+    res.sendFile(join(dist, 'index.html'));
+  });
 }

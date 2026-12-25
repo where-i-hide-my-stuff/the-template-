@@ -53,6 +53,7 @@ test('register, login, roles, logout', async () => {
   assert.equal((await call(path, { cookie, body: edit, method: 'PATCH' })).status, 200);
   assert.equal((await call(path, { cookie, body: edit, method: 'PATCH' })).status, 409);
   assert.equal((await call(path, { cookie, method: 'DELETE' })).status, 200);
+  assert.equal((await call('items/99999999999', { cookie, method: 'DELETE' })).status, 400);
   assert.equal((await call('auth/logout', { cookie, body: {} })).status, 200);
   assert.equal((await call('auth/me', { cookie })).status, 401);
 });

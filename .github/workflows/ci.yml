@@ -1,0 +1,52 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U app" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://app:app@localhost:5432/app
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - name: Migrations match the schema
+        working-directory: api
+        run: |
+          npx prisma migrate deploy
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - run: npm audit --audit-level=high
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t app .
+      - name: Container starts and serves the site
+        run: |
+          docker run -d --name db --network host -e POSTGRES_PASSWORD=app postgres:17
+          timeout 60 sh -c 'until docker exec db pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done'
+          docker run -d --name app --network host \
+            -e DATABASE_URL=postgresql://postgres:app@localhost:5432/postgres \
+            -e JWT_SECRET=ci-only-secret-0123456789abcdefghij \
+            -e APP_ORIGIN=http://localhost:3000 app
+          timeout 90 sh -c 'until curl -fs http://localhost:3000/api/health; do sleep 2; done' || { docker logs app; exit 1; }
+          curl -fs -H 'Accept: text/html' http://localhost:3000/ | grep -q 'id="root"'
