@@ -18,7 +18,7 @@ class Credentials {
   password: string;
 
   @ValidateIf((_, value) => value)
-  @Matches(/^\d{6}$/)
+  @Matches(/^(\d{6}|[a-f0-9]{10})$/)
   @ApiPropertyOptional()
   code?: string;
 }
@@ -31,13 +31,13 @@ class PasswordOnly {
 }
 
 class CodeOnly {
-  @Matches(/^\d{6}$/)
+  @Matches(/^(\d{6}|[a-f0-9]{10})$/)
   @ApiProperty()
   code: string;
 }
 
 class PasswordAndCode extends PasswordOnly {
-  @Matches(/^\d{6}$/)
+  @Matches(/^(\d{6}|[a-f0-9]{10})$/)
   @ApiProperty()
   code: string;
 }
@@ -180,8 +180,7 @@ export class AuthController {
   @HttpCode(200)
   @perMinute(5)
   async enable(@Req() req: SignedIn, @Body() { code }: CodeOnly) {
-    await this.account.enable(req.user.id, code);
-    return { ok: true };
+    return this.account.enable(req.user.id, code);
   }
 
   @Post('2fa/disable')

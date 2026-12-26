@@ -1,9 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { compare, hash } from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { audit } from '../common/audit';
 import { PrismaService } from '../database/prisma.service';
 import { matchStep, newSecret } from './totp';
+
+const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
 // Two-factor login, data export and account deletion
 @Injectable()
@@ -17,7 +19,16 @@ export class AccountService {
   }
 
   // Each code works only once
-  async useCode(user: { id: number; totpSecret: string | null }, code = '') {
+  async useCode(user: { id: number; totpSecret: string | null; backupCodes: string[] }, code = '') {
+    if (code.length === 10) {
+      // A backup code is removed as it is used
+      const used = sha256(code);
+      const { count } = await this.db.user.updateMany({
+        where: { id: user.id, backupCodes: { has: used } },
+        data: { backupCodes: { set: user.backupCodes.filter((saved) => saved !== used) } },
+      });
+      return count === 1;
+    }
     const step = user.totpSecret && code.length === 6 ? matchStep(user.totpSecret, code) : undefined;
     if (step === undefined) return false;
     const { count } = await this.db.user.updateMany({
@@ -38,14 +49,16 @@ export class AccountService {
   async enable(id: number, code: string) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id } });
     if (!(await this.useCode(user, code))) throw new BadRequestException('Wrong code');
-    await this.db.user.update({ where: { id }, data: { totpEnabled: true } });
+    const codes = Array.from({ length: 8 }, () => randomBytes(5).toString('hex'));
+    await this.db.user.update({ where: { id }, data: { totpEnabled: true, backupCodes: codes.map(sha256) } });
     await audit(this.db, '2fa.enabled', id);
+    return { codes };
   }
 
   async disable(id: number, password: string, code: string) {
     const user = await this.confirm(id, password);
     if (!(await this.useCode(user, code))) throw new BadRequestException('Wrong code');
-    await this.db.user.update({ where: { id }, data: { totpEnabled: false, totpSecret: null } });
+    await this.db.user.update({ where: { id }, data: { totpEnabled: false, totpSecret: null, backupCodes: [] } });
     await audit(this.db, '2fa.disabled', id);
   }
 
@@ -75,6 +88,7 @@ export class AccountService {
           emailVerified: false,
           totpEnabled: false,
           totpSecret: null,
+          backupCodes: [],
           tokenVersion: { increment: 1 },
         },
       }),
