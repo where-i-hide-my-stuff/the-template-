@@ -550,3 +550,29 @@ test('forgot password answers without waiting for the account lookup', async () 
     users.findUnique = original;
   }
 });
+
+test('the site can see the two-factor state, turn it off, and gets readable errors', async () => {
+  const boss = await makeUser('twofactor', 'ADMIN');
+  const me = async () => (await call('auth/me', { cookie: boss.cookie })).json();
+  let state = await me();
+  assert.deepEqual([state.twoFactor, state.needsTwoFactor], [false, false]);
+  process.env.REQUIRE_ADMIN_2FA = 'true';
+  state = await me();
+  delete process.env.REQUIRE_ADMIN_2FA;
+  assert.deepEqual([state.role, state.needsTwoFactor], ['ADMIN', true]);
+
+  const { totp } = require('../dist/auth/totp');
+  const { secret } = await (await call('auth/2fa/setup', { cookie: boss.cookie, body: { password } })).json();
+  const code = totp(secret, Math.floor(Date.now() / 30_000));
+  const { codes } = await (await call('auth/2fa/enable', { cookie: boss.cookie, body: { code } })).json();
+  assert.equal((await me()).twoFactor, true);
+  const off = await call('auth/2fa/disable', { cookie: boss.cookie, body: { password, code: codes[0] } });
+  assert.equal(off.status, 200);
+  assert.equal((await me()).twoFactor, false);
+
+  const pricey = await call('items', { cookie: boss.cookie, body: { name: 'P', priceCents: 1e15 } });
+  assert.deepEqual((await pricey.json()).errors, ['The price is too high']);
+  const long = { currentPassword: password, newPassword: 'x'.repeat(80) };
+  const refused = await call('auth/password', { cookie: boss.cookie, body: long });
+  assert.deepEqual((await refused.json()).errors, ['The password is too long']);
+});

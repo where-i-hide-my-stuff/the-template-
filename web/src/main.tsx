@@ -22,6 +22,7 @@ function App() {
   const [link, setLink] = useState(() => location.hash.match(/^#(verify|reset|email)=([\w-]+)$/));
 
   const [busy, once] = useBusy();
+  const loadUser = () => api<User>('auth/me').then(setUser);
 
   useEffect(() => {
     const show = () => {
@@ -50,7 +51,10 @@ function App() {
         if (action === 'register') {
           await api('auth/register', 'POST', body);
           setNotice('Check your email to finish creating your account.');
-        } else setUser(await api<User>('auth/login', 'POST', body));
+        } else {
+          await api('auth/login', 'POST', body);
+          await loadUser();
+        }
       } catch (err) {
         setError((err as Error).message);
       }
@@ -98,7 +102,8 @@ function App() {
 
   if (link) return <EmailLink type={link[1] as 'verify' | 'reset' | 'email'} token={link[2]} onDone={closeLink} />;
 
-  if (user)
+  if (user) {
+    const role = user.needsTwoFactor ? 'CUSTOMER' : user.role;
     return (
       <main>
         <h1>{brand.name}</h1>
@@ -107,14 +112,21 @@ function App() {
         </p>
         <button onClick={logout}>Sign out on all devices</button>
         {error && <p role="alert">{error}</p>}
-        <Items canEdit={user.role !== 'CUSTOMER'} />
-        <Orders isStaff={user.role !== 'CUSTOMER'} />
-        {user.role === 'ADMIN' && <Users myEmail={user.email} />}
+        {user.needsTwoFactor && (
+          <p>
+            Admin features are locked until you <a href="#two-factor">turn on two-factor login</a>.
+          </p>
+        )}
+        {/* The key reloads both lists when the role changes */}
+        <Items key={`items-${role}`} canEdit={role !== 'CUSTOMER'} />
+        <Orders key={`orders-${role}`} isStaff={role !== 'CUSTOMER'} />
+        {role === 'ADMIN' && <Users myEmail={user.email} />}
         <h2>Account settings</h2>
         <Password />
-        <Account isAdmin={user.role === 'ADMIN'} />
+        <Account twoFactor={user.twoFactor} onTwoFactorChange={loadUser} />
       </main>
     );
+  }
 
   return (
     <main>

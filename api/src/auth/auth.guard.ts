@@ -13,7 +13,7 @@ import { trueOrFalse } from '../common/settings';
 import { cookie, idleSeconds, maxSessionSeconds } from './session';
 import { PrismaService } from '../database/prisma.service';
 
-export type CurrentUser = { id: number; email: string; role: Role };
+export type CurrentUser = { id: number; email: string; role: Role; twoFactor: boolean; needsTwoFactor: boolean };
 
 export const Public = () => SetMetadata('public', true);
 export const Roles = (...roles: Role[]) => SetMetadata('roles', roles);
@@ -62,10 +62,11 @@ export class AuthGuard implements CanActivate {
     }
 
     // Admins without two-factor login count as customers, except on /api/v1/auth where they turn it on
-    const limited =
-      adminsNeed2fa() && user.role === 'ADMIN' && !user.totpEnabled && !req.path.startsWith('/api/v1/auth/');
+    const needsTwoFactor = adminsNeed2fa() && user.role === 'ADMIN' && !user.totpEnabled;
+    const limited = needsTwoFactor && !req.path.startsWith('/api/v1/auth/');
     const role: Role = limited ? 'CUSTOMER' : user.role;
-    req.user = { id: user.id, email: user.email, role };
+    const current: CurrentUser = { id: user.id, email: user.email, role, twoFactor: user.totpEnabled, needsTwoFactor };
+    req.user = current;
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>('roles', targets);
     if (limited && roles && !roles.includes(role)) {
       throw new ForbiddenException('Turn on two-factor login to use admin features');

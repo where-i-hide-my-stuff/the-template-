@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { Account } from './Account';
 import { Items } from './Items';
 import { Orders } from './Orders';
+import { Users } from './Users';
 
 const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status });
 const item = (id: number, name: string) => ({ id, name, priceCents: 100, version: 0 });
@@ -34,6 +36,100 @@ test('the order form offers items from every page', async () => {
   expect(await screen.findByRole('option', { name: 'Second' })).toBeTruthy();
 });
 
+// Answers from a list of 'METHOD path' replies and remembers what was sent
+function serve(replies: Record<string, object>) {
+  const sent: { route: string; body?: Record<string, unknown> }[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const route = `${init?.method ?? 'GET'} ${url.replace('/api/v1/', '')}`;
+    sent.push({ route, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    return json(replies[route] ?? { items: [], hasMore: false });
+  });
+  return sent;
+}
+const changes = (sent: { route: string }[]) => sent.filter(({ route }) => !route.startsWith('GET'));
+
+test('a slow answer for an earlier page does not replace the current page', async () => {
+  let releaseSecond = () => {};
+  vi.stubGlobal('fetch', async (url: string) => {
+    const page = Number(url.match(/page=(\d)/)![1]);
+    if (page === 2) await new Promise<void>((resolve) => (releaseSecond = resolve));
+    return json({ items: [item(page, `Item of page ${page}`)], hasMore: page < 3 });
+  });
+  render(<Items canEdit={false} />);
+  await screen.findByText(/page 1/);
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  await screen.findByText(/page 3/);
+  releaseSecond();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.getByText(/page 3/)).toBeTruthy();
+});
+
+test('edit moves to the form, and cancel leaves it', async () => {
+  serve({ 'GET items?page=1': { items: [item(1, 'Lamp')], hasMore: false } });
+  render(<Items canEdit />);
+  const edit = await screen.findByRole('button', { name: 'Edit Lamp' });
+  expect(screen.getByText(/\$1\.00/)).toBeTruthy();
+  fireEvent.click(edit);
+  const name = screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+  expect(name.value).toBe('Lamp');
+  expect(document.activeElement).toBe(name);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByRole('button', { name: 'Add item' })).toBeTruthy();
+  expect(document.activeElement).toBe(edit);
+});
+
+test('a placed order is confirmed and the form is emptied', async () => {
+  serve({
+    'GET items?page=1&limit=100': { items: [item(1, 'Lamp')], hasMore: false },
+    'POST orders': { id: 7 },
+  });
+  render(<Orders isStaff={false} />);
+  const select = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Item' });
+  fireEvent.focus(select);
+  await screen.findByRole('option', { name: 'Lamp' });
+  fireEvent.change(select, { target: { value: '1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Place order' }));
+  expect(await screen.findByText('Order #7 placed.')).toBeTruthy();
+  expect(select.value).toBe('');
+});
+
+test('changing users and orders asks first', async () => {
+  const user = { id: 2, email: 'b@example.com', role: 'STAFF', disabled: false };
+  const order = { id: 3, status: 'PAID', totalCents: 100, lines: [] };
+  const sent = serve({
+    'GET users?page=1': { items: [user], hasMore: false },
+    'GET orders?page=1': { items: [order], hasMore: false },
+  });
+  const ask = vi.fn(() => false);
+  vi.stubGlobal('confirm', ask);
+  render(<Users myEmail="a@example.com" />);
+  render(<Orders isStaff />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Disable' }));
+  fireEvent.change(screen.getByRole('combobox', { name: /Role of/ }), { target: { value: 'ADMIN' } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel order' }));
+  expect(ask).toHaveBeenCalledTimes(3);
+  expect(changes(sent)).toEqual([]);
+  ask.mockReturnValue(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Disable' }));
+  await vi.waitFor(() => expect(changes(sent)).toEqual([{ route: 'PATCH users/2', body: { disabled: true } }]));
+});
+
+test('two-factor login can be turned off', async () => {
+  const sent = serve({ 'POST auth/2fa/disable': { ok: true } });
+  vi.stubGlobal('confirm', () => true);
+  const changed = vi.fn(async () => {});
+  render(<Account twoFactor onTwoFactorChange={changed} />);
+  expect(screen.queryByRole('button', { name: 'Get a key' })).toBeNull();
+  const form = screen.getByRole('button', { name: 'Turn off' }).closest('form')!;
+  fireEvent.change(form.querySelector('[name=password]')!, { target: { value: 'secret-1' } });
+  fireEvent.change(form.querySelector('[name=code]')!, { target: { value: '123456' } });
+  fireEvent.submit(form);
+  await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+  expect(changes(sent)).toEqual([{ route: 'POST auth/2fa/disable', body: { password: 'secret-1', code: '123456' } }]);
+});
+
+// Last: it starts the whole app, which stays on the page
 test('a failed sign out keeps you signed in and says so', async () => {
   vi.stubGlobal('fetch', async (url: string) => {
     if (url.endsWith('auth/logout')) throw new TypeError('offline');

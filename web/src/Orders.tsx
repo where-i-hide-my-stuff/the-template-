@@ -1,36 +1,22 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { api } from './api';
-import { brand } from './brand';
+import { money } from './money';
 import { requestId } from './requestId';
 import { useBusy } from './useBusy';
+import { usePages } from './usePages';
 
 type Order = { id: number; status: string; totalCents: number; lines: { name: string; quantity: number }[] };
 type Item = { id: number; name: string };
 
-const money = (cents: number) =>
-  new Intl.NumberFormat(undefined, { style: 'currency', currency: brand.currency }).format(cents / 100);
-
 export function Orders({ isStaff }: { isStaff: boolean }) {
-  const [orders, setOrders] = useState<Order[]>([]);
   const [items, setItems] = useState<Item[]>([]);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
+  const [placed, setPlaced] = useState('');
+  const { items: orders, hasMore, page, setPage, reload } = usePages<Order>('orders', setError);
   const fail = (e: Error) => setError(e.message);
   const [busy, once] = useBusy();
   // Kept until the order is saved, so trying again after a lost reply cannot order twice
   const nextId = useRef(requestId());
-
-  const load = useCallback(() => {
-    api<{ items: Order[]; hasMore: boolean }>(`orders?page=${page}`)
-      .then((data) => {
-        setOrders(data.items);
-        setHasMore(data.hasMore);
-      })
-      .catch(fail);
-  }, [page]);
-
-  useEffect(load, [load]);
 
   // The item list is read when the box is opened, so new items appear
   const loadItems = async () => {
@@ -47,13 +33,14 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
     }
   };
 
-  function send(path: string, method: string, body: object, done?: () => void) {
+  function send(path: string, method: string, body: object, done?: (order: Order) => void) {
     once(() => {
       setError('');
-      return api(path, method, body)
-        .then(() => {
-          done?.();
-          load();
+      setPlaced('');
+      return api<Order>(path, method, body)
+        .then((order) => {
+          done?.(order);
+          reload();
         })
         .catch(fail);
     });
@@ -61,9 +48,20 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
 
   function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const data = new FormData(form);
     const lines = [{ itemId: Number(data.get('item')), quantity: Number(data.get('quantity')) }];
-    send('orders', 'POST', { lines, requestId: nextId.current }, () => (nextId.current = requestId()));
+    send('orders', 'POST', { lines, requestId: nextId.current }, (order) => {
+      nextId.current = requestId();
+      form.reset();
+      setPlaced(`Order #${order.id} placed.`);
+    });
+  }
+
+  function setStatus(order: Order, status: 'PAID' | 'CANCELLED') {
+    const paid = order.status === 'PAID' ? ' It is already paid.' : '';
+    const question = status === 'PAID' ? `Mark order #${order.id} as paid?` : `Cancel order #${order.id}?${paid}`;
+    if (confirm(question)) send(`orders/${order.id}`, 'PATCH', { status });
   }
 
   return (
@@ -82,6 +80,7 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
         <input name="quantity" type="number" aria-label="Quantity" min={1} max={1000} defaultValue={1} required />
         <button disabled={busy}>Place order</button>
       </form>
+      {placed && <p role="status">{placed}</p>}
       {error && <p role="alert">{error}</p>}
       {orders.length === 0 && <p>No orders yet.</p>}
       <ul>
@@ -90,7 +89,9 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
             #{order.id} {order.lines.map((line) => `${line.quantity} × ${line.name}`).join(', ')}:{' '}
             {money(order.totalCents)} ({order.status}){' '}
             {isStaff && order.status === 'NEW' && (
-              <button onClick={() => send(`orders/${order.id}`, 'PATCH', { status: 'PAID' })}>Mark paid</button>
+              <button disabled={busy} onClick={() => setStatus(order, 'PAID')}>
+                Mark paid
+              </button>
             )}{' '}
             {!isStaff && order.status === 'NEW' && (
               <button
@@ -101,7 +102,9 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
               </button>
             )}
             {isStaff && order.status !== 'CANCELLED' && (
-              <button onClick={() => send(`orders/${order.id}`, 'PATCH', { status: 'CANCELLED' })}>Cancel</button>
+              <button disabled={busy} onClick={() => setStatus(order, 'CANCELLED')}>
+                Cancel order
+              </button>
             )}
           </li>
         ))}

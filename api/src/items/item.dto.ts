@@ -14,7 +14,7 @@ export class ItemInput {
 
   @IsInt()
   @Min(0)
-  @Max(maxPriceCents)
+  @Max(maxPriceCents, { message: 'The price is too high' })
   @ApiProperty()
   priceCents: number;
 }

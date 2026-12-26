@@ -1,4 +1,10 @@
-export type User = { email: string; role: 'ADMIN' | 'STAFF' | 'CUSTOMER' };
+export type User = {
+  email: string;
+  role: 'ADMIN' | 'STAFF' | 'CUSTOMER';
+  twoFactor: boolean;
+  // An admin who must turn on two-factor login first. Until then the server treats them as a customer
+  needsTwoFactor: boolean;
+};
 
 export const signedOut = 'signed-out';
 
