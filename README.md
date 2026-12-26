@@ -60,13 +60,23 @@ weekly dependency update requests.
 | `GET /api/v1/items/:id` | Signed in |
 | `POST /api/v1/items`, `PATCH` and `DELETE /api/v1/items/:id` | Admin, staff |
 
-## Still to do (needs a host or a real project)
+## Still to do
 
+**Now**
+- [ ] Check that CI is green in the Actions tab
+- [ ] Review the Dependabot updates (`actions/checkout` and `actions/setup-node`) and merge them if CI passes
+- [ ] Click through every screen: register, verify email, reset password, two-factor login, users, items, orders
+- [ ] Send a real email with your SMTP service
+- [ ] Delete the old `fixes-from-list` branch if nothing else needs it
+
+**Before the first live project (needs a host)**
 - [ ] Hosting, domain and HTTPS redirect
 - [ ] Automatic backups stored elsewhere, and a restore test on the host
 - [ ] Error monitoring, uptime alerts and cost alerts
 - [ ] A rollback practised once
 - [ ] Security test of the deployed site
+
+**Later**
 - [ ] Refresh tokens (now one session of up to 1 day)
 
 ## Adding a feature
