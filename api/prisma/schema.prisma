@@ -32,6 +32,7 @@ model User {
   totpSecret String?
   totpEnabled Boolean @default(false)
   totpLastStep Int @default(0)
+  backupCodes String[] @default([])
   tokens AuthToken[]
   orders Order[]
   createdAt DateTime @default(now())

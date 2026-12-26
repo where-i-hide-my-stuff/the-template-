@@ -4,13 +4,18 @@ import { api } from './api';
 export function Account({ isAdmin }: { isAdmin: boolean }) {
   const [secret, setSecret] = useState('');
   const [message, setMessage] = useState('');
+  const [codes, setCodes] = useState<string[]>([]);
 
-  async function send(e: FormEvent<HTMLFormElement>, path: string, done: (data: { secret: string }) => void) {
+  async function send(
+    e: FormEvent<HTMLFormElement>,
+    path: string,
+    done: (data: { secret: string; codes: string[] }) => void,
+  ) {
     e.preventDefault();
     const form = e.currentTarget;
     setMessage('');
     try {
-      done(await api<{ secret: string }>(path, 'POST', Object.fromEntries(new FormData(form))));
+      done(await api<{ secret: string; codes: string[] }>(path, 'POST', Object.fromEntries(new FormData(form))));
       form.reset();
     } catch (err) {
       setMessage((err as Error).message);
@@ -27,7 +32,7 @@ export function Account({ isAdmin }: { isAdmin: boolean }) {
             <button>Get a key</button>
           </form>
           {secret && (
-            <form onSubmit={(e) => send(e, 'auth/2fa/enable', () => setMessage('Two-factor login is on.'))}>
+            <form onSubmit={(e) => send(e, 'auth/2fa/enable', (data) => setCodes(data.codes))}>
               <p>
                 Add this key to your authenticator app (time-based): <code>{secret}</code>
               </p>
@@ -36,6 +41,11 @@ export function Account({ isAdmin }: { isAdmin: boolean }) {
             </form>
           )}
         </>
+      )}
+      {codes.length > 0 && (
+        <p role="status">
+          Two-factor login is on. Save these backup codes now; each works once: <code>{codes.join(' ')}</code>
+        </p>
       )}
       <h2>Your data</h2>
       <a href="/api/auth/export" download="my-data.json">
