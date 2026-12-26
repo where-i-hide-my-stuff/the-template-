@@ -273,3 +273,6 @@ caching and background jobs, passkeys.
 Sign in with a backup code. Without one, after checking who is asking, run in the database:
 
     UPDATE "User" SET "totpEnabled" = false, "totpSecret" = NULL WHERE email = 'admin@example.com';
+
+Sessions end after 30 idle minutes (one day at most). Five wrong passwords pause an account for a short time.
+Outside development, admins must turn on two-factor login to use admin features.

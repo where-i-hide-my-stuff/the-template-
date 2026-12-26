@@ -324,6 +324,28 @@ test('item changes are audited', async () => {
   );
 });
 
+test('secrets are encrypted, admins need 2FA, and wrong passwords pause the account', async () => {
+  const db = app.get(require('../dist/database/prisma.service').PrismaService);
+  const address = `h${email}`;
+  await call('auth/register', { body: { email: address, password } });
+  await db.user.update({ where: { email: address }, data: { emailVerified: true, role: 'ADMIN' } });
+  const signIn = (pass) => call('auth/login', { body: { email: address, password: pass } });
+  const cookie = (await signIn(password)).headers.get('set-cookie').split(';')[0];
+
+  process.env.REQUIRE_ADMIN_2FA = 'true';
+  assert.equal((await call('users', { cookie })).status, 403);
+  const { secret } = await (await call('auth/2fa/setup', { cookie, body: { password } })).json();
+  delete process.env.REQUIRE_ADMIN_2FA;
+  const saved = (await db.user.findUnique({ where: { email: address } })).totpSecret;
+  assert.ok(saved.startsWith('v1.') && !saved.includes(secret));
+  assert.equal(require('../dist/auth/secret-box').open(saved), secret);
+
+  for (let i = 0; i < 5; i++) assert.equal((await signIn('wrong-password')).status, 401);
+  assert.equal((await signIn(password)).status, 401); // paused
+  await db.user.update({ where: { email: address }, data: { lockedUntil: new Date(0) } });
+  assert.equal((await signIn(password)).status, 200);
+});
+
 test('health and security headers', async () => {
   const res = await call('health');
   assert.equal(res.status, 200);
