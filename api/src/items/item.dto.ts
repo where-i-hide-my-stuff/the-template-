@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
+import { maxPriceCents } from '../common/money';
 import { IsInt, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class ItemInput {
@@ -12,7 +13,7 @@ export class ItemInput {
 
   @IsInt()
   @Min(0)
-  @Max(100_000_000)
+  @Max(maxPriceCents)
   @ApiProperty()
   priceCents: number;
 }

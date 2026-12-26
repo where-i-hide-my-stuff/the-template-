@@ -21,6 +21,8 @@ section {
 }
 form {
   display: grid;
+  /* Long option names must not stretch the form past the screen */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 input,
@@ -30,6 +32,13 @@ button {
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius);
   font: inherit;
+}
+input,
+select {
+  min-width: 0;
+}
+li button {
+  margin-inline-end: 0.5rem;
 }
 button {
   border: 0;

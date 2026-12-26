@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { CurrentUser, Roles } from '../auth/auth.guard';
 import { Page } from '../common/page';
 import { OrderId, OrderInput, OrderStatusInput } from './order.dto';
@@ -23,6 +23,12 @@ export class OrdersController {
   @Post()
   create(@Req() { user }: SignedIn, @Body() data: OrderInput) {
     return this.orders.create(user, data);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  cancel(@Req() { user }: SignedIn, @Param() { id }: OrderId) {
+    return this.orders.cancelOwn(user, id);
   }
 
   @Patch(':id')

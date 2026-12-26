@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { api } from './api';
+import { useBusy } from './useBusy';
 
 type Item = { id: number; name: string; priceCents: number; version: number };
 
@@ -7,6 +8,7 @@ export function Items({ canEdit }: { canEdit: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
   const [editing, setEditing] = useState<Item | null>(null);
   const [error, setError] = useState('');
+  const [busy, once] = useBusy();
 
   const load = () => api<{ items: Item[] }>('items?limit=100').then((page) => setItems(page.items));
   const run = (work: Promise<unknown>) => {
@@ -31,15 +33,17 @@ export function Items({ canEdit }: { canEdit: boolean }) {
     const form = e.currentTarget;
     const fields = new FormData(form);
     const item = { name: String(fields.get('name')), priceCents: Math.round(Number(fields.get('price')) * 100) };
-    const request = editing
-      ? api(`items/${editing.id}`, 'PATCH', { ...item, version: editing.version })
-      : api('items', 'POST', item);
-    run(
-      request.then(() => {
-        form.reset();
-        setEditing(null);
-      }),
-    );
+    once(() => {
+      const request = editing
+        ? api(`items/${editing.id}`, 'PATCH', { ...item, version: editing.version })
+        : api('items', 'POST', item);
+      return run(
+        request.then(() => {
+          form.reset();
+          setEditing(null);
+        }),
+      );
+    });
   }
 
   return (
@@ -82,7 +86,7 @@ export function Items({ canEdit }: { canEdit: boolean }) {
             required
             defaultValue={editing ? editing.priceCents / 100 : ''}
           />
-          <button>{editing ? 'Save' : 'Add item'}</button>
+          <button disabled={busy}>{editing ? 'Save' : 'Add item'}</button>
         </form>
       )}
       {error && <p role="alert">{error}</p>}

@@ -71,7 +71,9 @@ The packages and database image must have been downloaded once before.
 | `GET /api/users?page=1&limit=20` | Admin |
 | `PATCH /api/users/:id` (`role`, `disabled`) | Admin |
 | `GET /api/health` | Anyone |
-| `POST /api/auth/verify`, `/forgot`, `/reset` | Anyone |
+| `POST /api/auth/verify`, `/forgot`, `/reset`, `/email/confirm` | Anyone |
+| `POST /api/auth/email` (change email) | Signed in |
+| `POST /api/orders/:id/cancel` | Owner, while new |
 | `GET`, `POST /api/orders`, `GET /api/orders/:id` | Signed in (own orders; staff see all) |
 | `PATCH /api/orders/:id` (`status`) | Admin, staff |
 | `GET /api/items?page=1&limit=20` (returns `items` and `hasMore`) | Signed in |
@@ -267,6 +269,21 @@ Ideas: watermelon.sh (components), supahero.io (hero sections), designspells.com
 Customers and contact history, orders (save each order and its lines in one transaction),
 payments, appointment booking, multiple branches, business settings, uploads,
 caching and background jobs, passkeys.
+
+## Going back after a bad update
+
+1. Back up the database before every update (`npm run db:backup`, or your host's backup).
+2. If only the code is wrong, run the previous version again (your host's "rollback", or `git revert`).
+3. If a migration damaged data, stop the app, restore the backup, then run the previous version.
+   Data saved after the backup is lost, so update at a quiet time.
+
+Never edit a migration that already ran. Fix it with a new one.
+
+## Orders and duplicates
+
+Each order is sent with a `requestId` (a new UUID). Sending the same one again returns the first
+order, so a double click or a retry cannot order twice. "Paid" is set by staff; with online
+payment, set it only from the payment company's signed confirmation.
 
 ## Lost authenticator
 

@@ -1,0 +1,12 @@
+ALTER TYPE "TokenType" ADD VALUE 'CHANGE_EMAIL';
+
+ALTER TABLE "AuthToken" ADD COLUMN "newEmail" TEXT;
+
+ALTER TABLE "Item" ALTER COLUMN "priceCents" SET DATA TYPE BIGINT;
+
+ALTER TABLE "Order" ADD COLUMN "requestId" TEXT,
+ALTER COLUMN "totalCents" SET DATA TYPE BIGINT;
+
+ALTER TABLE "OrderLine" ALTER COLUMN "priceCents" SET DATA TYPE BIGINT;
+
+CREATE UNIQUE INDEX "Order_userId_requestId_key" ON "Order"("userId", "requestId");

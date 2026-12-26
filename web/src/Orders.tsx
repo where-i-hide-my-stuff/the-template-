@@ -1,6 +1,8 @@
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { brand } from './brand';
+import { requestId } from './requestId';
+import { useBusy } from './useBusy';
 
 type Order = { id: number; status: string; totalCents: number; lines: { name: string; quantity: number }[] };
 type Item = { id: number; name: string };
@@ -15,6 +17,9 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
   const fail = (e: Error) => setError(e.message);
+  const [busy, once] = useBusy();
+  // Kept until the order is saved, so trying again after a lost reply cannot order twice
+  const nextId = useRef(requestId());
 
   const load = useCallback(() => {
     api<{ items: Order[]; hasMore: boolean }>(`orders?page=${page}`)
@@ -33,21 +38,30 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
       .then((data) => setItems(data.items))
       .catch(fail);
 
-  function send(path: string, method: string, body: object) {
-    setError('');
-    api(path, method, body).then(load).catch(fail);
+  function send(path: string, method: string, body: object, done?: () => void) {
+    once(() => {
+      setError('');
+      return api(path, method, body)
+        .then(() => {
+          done?.();
+          load();
+        })
+        .catch(fail);
+    });
   }
 
   function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    send('orders', 'POST', { lines: [{ itemId: Number(data.get('item')), quantity: Number(data.get('quantity')) }] });
+    const lines = [{ itemId: Number(data.get('item')), quantity: Number(data.get('quantity')) }];
+    send('orders', 'POST', { lines, requestId: nextId.current }, () => (nextId.current = requestId()));
   }
 
   return (
     <section>
       <h2>Orders</h2>
-      <form onSubmit={create}>
+      {/* A different choice is a different order */}
+      <form onSubmit={create} onChange={() => (nextId.current = requestId())}>
         <select name="item" aria-label="Item" required onFocus={loadItems}>
           <option value="">Choose an item</option>
           {items.map((item) => (
@@ -57,7 +71,7 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
           ))}
         </select>
         <input name="quantity" type="number" aria-label="Quantity" min={1} max={1000} defaultValue={1} required />
-        <button>Place order</button>
+        <button disabled={busy}>Place order</button>
       </form>
       {error && <p role="alert">{error}</p>}
       {orders.length === 0 && <p>No orders yet.</p>}
@@ -69,6 +83,14 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
             {isStaff && order.status === 'NEW' && (
               <button onClick={() => send(`orders/${order.id}`, 'PATCH', { status: 'PAID' })}>Mark paid</button>
             )}{' '}
+            {!isStaff && order.status === 'NEW' && (
+              <button
+                disabled={busy}
+                onClick={() => confirm('Cancel this order?') && send(`orders/${order.id}/cancel`, 'POST', {})}
+              >
+                Cancel order
+              </button>
+            )}
             {isStaff && order.status !== 'CANCELLED' && (
               <button onClick={() => send(`orders/${order.id}`, 'PATCH', { status: 'CANCELLED' })}>Cancel</button>
             )}

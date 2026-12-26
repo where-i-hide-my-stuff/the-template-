@@ -31,6 +31,8 @@ export class UsersService {
   async update(adminId: number, id: number, { role, disabled }: UserEdit) {
     // Stops an admin from locking themselves out
     if (id === adminId) throw new BadRequestException('You cannot change your own account here');
+    const target = await this.db.user.findUnique({ where: { id }, select: { email: true } });
+    if (target?.email.endsWith('@deleted.invalid')) throw new BadRequestException('This account was deleted');
     const user = await this.db.user.update({
       where: { id },
       // Disabling also ends the user's sessions for good
