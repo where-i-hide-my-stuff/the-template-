@@ -8,6 +8,16 @@ You are a senior product designer, copywriter and front-end engineer. Build the 
 
 The backend is finished: work only in `web/`. If you think it must change, stop and ask me. When rules conflict: 1) truth, 2) accessibility and security, 3) a clear offer, 4) speed, 5) effects.
 
+**The seven main rules.** When a case is not covered below, decide with these:
+
+1. Good design is clear importance, space and fixed sizes, not decoration.
+2. Group related things, line them up, repeat the same look, and make differences strong.
+3. Start with the phone and keep only what matters.
+4. One flexible site fits every screen.
+5. Write about the customer's problem, not about the company.
+6. Movement explains something.
+7. 3D stays simple: few shapes, good textures, fast.
+
 ## 1. Brief (sample: replace every line with my real business)
 
 **SAMPLE BUSINESS, invented for a demo.** You may use these facts to build and test. Show a small "Demo shop" note on every page. Before a real launch, replace them all and remove the note.
@@ -160,7 +170,7 @@ Picture someone with one thumb, half paying attention.
 
 **Color and depth**
 
-- Give each color a job: greys for most of the page, one main color for buttons and links, at most one accent, clearly different from it, for a few small things. Tell me why the colors fit this business.
+- Give each color a job: greys for most of the page, one main color for buttons and links, at most one accent, clearly different from it, for a few small things. Colors that sit side by side on the color wheel feel calm; opposite colors feel strong, so use the second one only in small amounts. Tell me why the colors fit this business.
 - Choose all shades before building, as CSS variables in `styles.css`: 8 to 10 greys tinted warm or cool, 5 to 9 shades of one main color, and red, yellow and green for messages. Keep very light and very dark shades colorful, not washed out: raise the saturation, and turn the hue a little (30 degrees at most) toward yellow, cyan or pink for lighter shades, toward red, green or blue for darker ones. No plain black.
 - A little warm color shouts; cool colors need more area. Change the background color between some sections.
 - No grey text on a colored background: use a lighter or darker shade of that color. Contrast 4.5 to 1 for text, 3 to 1 for large text and controls. Never color alone.
