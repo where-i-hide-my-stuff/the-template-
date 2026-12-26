@@ -5,6 +5,7 @@ import { compare, hash } from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { audit } from '../common/audit';
 import { AccountService } from './account.service';
+import { idleSeconds } from './session';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../database/prisma.service';
 
@@ -79,7 +80,7 @@ export class AuthService {
       // Reading the email also proves the address is theirs
       await tx.user.update({
         where: { id: found.userId },
-        data: { password, emailVerified: true, tokenVersion: { increment: 1 } },
+        data: { password, emailVerified: true, failedLogins: 0, lockedUntil: null, tokenVersion: { increment: 1 } },
       });
       await tx.authToken.deleteMany({ where: { userId: found.userId } });
       return found.userId;
@@ -113,7 +114,10 @@ export class AuthService {
   async login(email: string, password: string, code?: string) {
     const user = await this.db.user.findUnique({ where: { email: email.toLowerCase() } });
     const ok = await compare(password, user?.password ?? (await dummyHash));
-    if (!user || !ok || user.disabled) {
+    // A paused account gets the same answer as a wrong password, even with the right one
+    const paused = !!user?.lockedUntil && user.lockedUntil > new Date();
+    if (!user || !ok || user.disabled || paused) {
+      if (user && !ok && !paused) await this.failed(user.id);
       this.log.warn(`login failed user=${user?.id ?? 'unknown'}`);
       throw new UnauthorizedException('Incorrect email or password');
     }
@@ -122,11 +126,25 @@ export class AuthService {
       throw new ForbiddenException('Confirm your email first. We sent you a new link.');
     }
     if (user.totpEnabled && !(await this.account.useCode(user, code))) {
+      if (code) await this.failed(user.id);
       throw new UnauthorizedException('Enter a new 6-digit code from your authenticator app');
     }
+    await this.db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
     this.log.log(`login user=${user.id}`);
-    const token = await this.jwt.signAsync({ sub: user.id, v: user.tokenVersion });
+    const token = await this.sign(user.id, user.tokenVersion);
     return { token, user: { email: user.email, role: user.role } };
+  }
+
+  private sign(sub: number, v: number) {
+    return this.jwt.signAsync({ sub, v, start: Math.floor(Date.now() / 1000) }, { expiresIn: idleSeconds });
+  }
+
+  // From the 5th wrong try the account pauses: 30 seconds, doubling, at most 5 minutes
+  private async failed(id: number) {
+    const { failedLogins } = await this.db.user.update({ where: { id }, data: { failedLogins: { increment: 1 } } });
+    if (failedLogins < 5) return;
+    const seconds = Math.min(30 * 2 ** (failedLogins - 5), 300);
+    await this.db.user.update({ where: { id }, data: { lockedUntil: new Date(Date.now() + seconds * 1000) } });
   }
 
   async logout(id: number) {
@@ -146,6 +164,6 @@ export class AuthService {
     await this.db.authToken.deleteMany({ where: { userId: id } });
     await audit(this.db, 'password.changed', id);
     this.log.log(`password changed user=${id}`);
-    return this.jwt.signAsync({ sub: id, v: updated.tokenVersion });
+    return this.sign(id, updated.tokenVersion);
   }
 }

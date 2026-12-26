@@ -75,6 +75,7 @@ export function Items({ canEdit }: { canEdit: boolean }) {
             name="price"
             type="number"
             step="0.01"
+            onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
             min="0"
             aria-label="Price"
             placeholder="Price"
