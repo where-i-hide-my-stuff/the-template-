@@ -61,7 +61,7 @@ export async function createApp() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   // Behind a proxy, set TRUST_PROXY to the number of proxies so rate limits see the real client IP
   if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api/v1');
   app.use(requestLog);
   app.use(helmet());
   // CSRF defense: changes must be JSON and, when a browser sends Origin, come from our site
@@ -86,7 +86,7 @@ export async function createApp() {
 function serveDocs(app: NestExpressApplication) {
   const info = new DocumentBuilder()
     .setTitle('API')
-    .setDescription('Sign in with POST /api/auth/login first; the browser then keeps you signed in.')
+    .setDescription('Sign in with POST /api/v1/auth/login first; the browser then keeps you signed in.')
     .build();
   SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, info), {
     // Every change must be sent as JSON (CSRF protection), even without a body

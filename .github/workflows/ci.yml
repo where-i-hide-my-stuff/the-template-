@@ -50,7 +50,7 @@ jobs:
             -e DATABASE_URL=postgresql://postgres:app@localhost:5432/postgres \
             -e JWT_SECRET=ci-only-secret-0123456789abcdefghij \
             -e APP_ORIGIN=http://localhost:3000 app
-          timeout 90 sh -c 'until curl -fs http://localhost:3000/api/health; do sleep 2; done' || { docker logs app; exit 1; }
+          timeout 90 sh -c 'until curl -fs http://localhost:3000/api/v1/health; do sleep 2; done' || { docker logs app; exit 1; }
           curl -fs -H 'Accept: text/html' http://localhost:3000/ | grep -q 'id="root"'
 
   backup:
@@ -67,3 +67,14 @@ jobs:
           sql "delete from proof"
           npm run db:restore -- backups/*.dump --yes
           test "$(sql 'select count(*) from proof')" = 1
+
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Look for secrets in the code and its history
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
+      - name: Look for risky code
+        run: docker run --rm -v "$PWD:/src" semgrep/semgrep:1.180.0 semgrep scan --config p/default --error --metrics=off

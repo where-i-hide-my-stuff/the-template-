@@ -12,7 +12,7 @@
     "db:backup": "node scripts/backup.js",
     "db:restore": "node scripts/restore.js",
     "db:setup": "npm run db:setup -w api",
-    "start": "node --env-file-if-exists=.env api/dist/main.js",
+    "start": "node scripts/start.js",
     "test": "npm test -w api && npm test -w web",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",

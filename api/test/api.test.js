@@ -25,7 +25,7 @@ before(async () => {
   app.get(require('../dist/mail/mail.service').MailService).send = (to, subject, text) =>
     mails.push({ to, subject, text });
   await app.listen(0, '127.0.0.1');
-  url = (await app.getUrl()) + '/api/';
+  url = (await app.getUrl()) + '/api/v1/';
 });
 after(() => app.close());
 
@@ -359,8 +359,8 @@ test('rate limits: login, and every other route', async () => {
 });
 
 test('the API documentation lists routes and input fields', async () => {
-  const doc = await (await call('docs-json')).json();
-  assert.ok(doc.paths['/api/orders']);
+  const doc = await (await fetch(url.replace('/v1/', '/') + 'docs-json')).json();
+  assert.ok(doc.paths['/api/v1/orders']);
   assert.ok(doc.components.schemas.Credentials.properties.email);
   assert.ok(doc.components.schemas.OrderInput.properties.lines);
 });
@@ -437,4 +437,20 @@ test('health and security headers', async () => {
   assert.equal(res.status, 200);
   assert.ok(res.headers.get('strict-transport-security'));
   assert.equal(res.headers.get('x-powered-by'), null);
+});
+
+test('a paused account still lets its owner in from a known browser', async () => {
+  const email = `owner-${Date.now()}@example.com`;
+  const password = 'correct-horse-battery';
+  const { hash } = require('bcryptjs');
+  await db().user.create({ data: { email, password: await hash(password, 4), emailVerified: true } });
+  const first = await call('auth/login', { body: { email, password } });
+  const device = first.headers
+    .getSetCookie()
+    .find((c) => c.startsWith('device='))
+    .split(';')[0];
+  await db().user.update({ where: { email }, data: { lockedUntil: new Date(Date.now() + 60_000) } });
+  assert.equal((await call('auth/login', { body: { email, password } })).status, 401);
+  assert.equal((await call('auth/login', { body: { email, password }, cookie: 'device=wrong' })).status, 401);
+  assert.equal((await call('auth/login', { body: { email, password }, cookie: device })).status, 200);
 });

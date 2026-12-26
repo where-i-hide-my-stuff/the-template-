@@ -5,7 +5,7 @@ export const signedOut = 'signed-out';
 export async function api<T = unknown>(path: string, method = 'GET', body?: object): Promise<T> {
   let res: Response;
   try {
-    res = await fetch('/api/' + path, {
+    res = await fetch('/api/v1/' + path, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body),

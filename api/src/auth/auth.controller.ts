@@ -114,9 +114,14 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   @perMinute(5)
-  async login(@Body() { email, password, code }: Credentials, @Res({ passthrough: true }) res: Response) {
-    const { token, user } = await this.auth.login(email, password, code);
+  async login(
+    @Body() { email, password, code }: Credentials,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { token, device, user } = await this.auth.login(email, password, code, req.cookies.device);
     res.cookie('token', token, { ...cookie, maxAge: 86_400_000 });
+    res.cookie('device', device, { ...cookie, maxAge: 90 * 86_400_000 });
     return user;
   }
 

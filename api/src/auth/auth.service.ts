@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, Logger, Unauthoriz
 import { JwtService } from '@nestjs/jwt';
 import { Prisma, TokenType } from '@prisma/client';
 import { compare, hash } from 'bcryptjs';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { audit } from '../common/audit';
 import { AccountService } from './account.service';
 import { idleSeconds } from './session';
@@ -162,11 +162,21 @@ export class AuthService {
     return `${this.mail.siteUrl}/#${name}=${token}`;
   }
 
-  async login(email: string, password: string, code?: string) {
+  // Marks a browser that has signed in before. Changing the password cancels the mark
+  private deviceMark(user: { id: number; password: string }) {
+    const key = process.env.JWT_SECRET ?? '';
+    return createHmac('sha256', key).update(`device:${user.id}:${user.password}`).digest('hex');
+  }
+
+  async login(email: string, password: string, code?: string, device = '') {
     const user = await this.db.user.findUnique({ where: { email: email.toLowerCase() } });
     const ok = await compare(password, user?.password ?? (await dummyHash));
     // A paused account gets the same answer as a wrong password, even with the right one
-    const paused = !!user?.lockedUntil && user.lockedUntil > new Date();
+    // The pause stops strangers, so someone guessing cannot shut the owner out of their own browser
+    const mark = user ? Buffer.from(this.deviceMark(user)) : undefined;
+    const sent = Buffer.from(device);
+    const known = !!mark && sent.length === mark.length && timingSafeEqual(sent, mark);
+    const paused = !known && !!user?.lockedUntil && user.lockedUntil > new Date();
     if (!user || !ok || user.disabled || paused) {
       if (user && !ok && !paused) await this.failed(user.id);
       if (user) await audit(this.db, 'login.failed', user.id);
@@ -188,7 +198,7 @@ export class AuthService {
     await audit(this.db, 'login', user.id);
     this.log.log(`login user=${user.id}`);
     const token = await this.sign(user.id, user.tokenVersion);
-    return { token, user: { email: user.email, role: user.role } };
+    return { token, device: this.deviceMark(user), user: { email: user.email, role: user.role } };
   }
 
   private sign(sub: number, v: number) {
