@@ -55,7 +55,7 @@ Wait for my answers. Later, ask again before any big choice I have not made. "Yo
 2. **Order flow in grey**, on a phone: items, cart, checkout. No color, shadows or pictures yet. If it is not clear in grey, fix size, weight and space first.
 3. **Design system and home page.**
 4. **Other pages**, one at a time.
-5. **Movement.**
+5. **Movement and 3D.**
 6. **Final check** (section 9).
 
 From step 2, look at your own screenshots at 360 and 1440px, run the screen check at the end of section 6, and fix what fails before you show me.
@@ -160,7 +160,8 @@ Picture someone with one thumb, half paying attention.
 
 **Color and depth**
 
-- Choose all shades before building, as CSS variables in `styles.css`: 8 to 10 greys tinted warm or cool, 5 to 9 shades of one main color, and red, yellow and green for messages. Keep very light and very dark shades colorful, not washed out. No plain black.
+- Give each color a job: greys for most of the page, one main color for buttons and links, at most one accent, clearly different from it, for a few small things. Tell me why the colors fit this business.
+- Choose all shades before building, as CSS variables in `styles.css`: 8 to 10 greys tinted warm or cool, 5 to 9 shades of one main color, and red, yellow and green for messages. Keep very light and very dark shades colorful, not washed out: raise the saturation, and turn the hue a little (30 degrees at most) toward yellow, cyan or pink for lighter shades, toward red, green or blue for darker ones. No plain black.
 - A little warm color shouts; cool colors need more area. Change the background color between some sections.
 - No grey text on a colored background: use a lighter or darker shade of that color. Contrast 4.5 to 1 for text, 3 to 1 for large text and controls. Never color alone.
 - Light comes from above. Three shadow levels: button, menu, dialog. A pressed button loses its shadow. Tint shadows with the color behind them. One corner style.
