@@ -23,12 +23,24 @@ The backend is finished: work only in `web/`. If you think it must change, stop 
 - Real proof (reviews with permission, years open, numbers): no reviews yet, so show none. Use the ingredients, the 6 months of drying and how the soap is made.
 - Style in three words, and sites I like: calm, solid, handmade. Sites: propose.
 - Logo, colors, real photos: propose the logo and colors. No photos yet: design with type, color and simple drawings, and list the photos to take. Idea to explore: the stamp pressed into each bar and the tall towers of drying soap.
-- Styling tool (plain CSS, Tailwind or Bootstrap): you decide.
+- Styling tool (Tailwind or Bootstrap): ask me.
+- 3D (what it shows, and where): ask me.
+- Animation (calm, normal or lively): ask me.
 - Test items: Plain Olive Oil Bar $3.00, Laurel Bar $4.50, Sea Salt Bar $4.00, Thyme Bar $4.00, Box of 3 Plain Bars $8.00, Gift Box of 6 Bars $20.00.
 
 Make no health or skin claims.
 
-First ask me, in one message, for anything missing that changes the result. "You decide" means choose and tell me. Never invent facts, reviews, numbers, stock or deadlines: write `[PLACEHOLDER: opening hours]`.
+**Ask me first.** Before step 1, send one message with short numbered questions in simple words. Give 2 or 3 choices for each and mark the one you recommend, so I can answer "1A, 2B" or "all recommended". Skip only what I already answered above. Ask about:
+
+1. anything missing in the brief;
+2. style, colors and fonts;
+3. Tailwind or Bootstrap;
+4. the 3D: what it shows and where;
+5. animation: calm, normal or lively, and which effects;
+6. pages, and languages;
+7. logo, photos and 3D files I have.
+
+Wait for my answers. Later, ask again before any big choice I have not made. "You decide" means choose and tell me. Never invent facts, reviews, numbers, stock or deadlines: write `[PLACEHOLDER: opening hours]`.
 
 ## 2. Steps (wait for my OK after each)
 
@@ -37,7 +49,7 @@ First ask me, in one message, for anything missing that changes the result. "You
    - pages and sections, with the job of each, and the real text of the home page;
    - three headlines: one says what is sold, one gives the main benefit, one names the hassle removed;
    - two different design directions (colors, fonts, shapes, a phone home sketch, the one thing people will remember) and your choice;
-   - effects and new packages, each with a reason.
+   - the 3D idea, effects and new packages, each with a reason.
 
    Then replace anything that could belong to any other website.
 2. **Order flow in grey**, on a phone: items, cart, checkout. No color, shadows or pictures yet. If it is not clear in grey, fix size, weight and space first.
@@ -198,16 +210,15 @@ Picture someone with one thumb, half paying attention.
 - Animate only `transform` and `opacity`. Lists may follow one another by a few hundredths of a second.
 - No scroll-jacking, strong parallax, full-screen zooms or flashing. Anything moving longer than 5 seconds can be paused. With reduced motion, use a simple fade or nothing. Content is visible even if the animation fails. Checkout and staff screens stay almost still.
 - **Stack:** keep React, strict TypeScript and Vite. No Next.js.
-- **Styling:** the project has plain CSS today. Use **one** of these for the whole site, never Tailwind and Bootstrap together, because they share class names. If I did not choose, propose one in step 1 with the reason.
-  - **Plain CSS:** nothing to install.
+- **Styling:** use **Tailwind or Bootstrap**, the one I choose, for the whole site. Never both, because they share class names, and no other styling tool. The project has plain CSS today: move it to the chosen tool. Write your own CSS only for the scales, and for what the tool cannot do.
   - **Tailwind 4**, with `@tailwindcss/vite`: put the scales from section 6 in `@theme` and use only those, not its default colors. Move the element rules in `styles.css` into `@layer base`, or they override Tailwind's classes.
   - **Bootstrap 5:** change its colors, fonts, corners and spacing to ours, so it does not look like Bootstrap. Import only the parts used, because the full CSS is about 230 KB and the server does not compress it. Use its right-to-left file for Arabic. Build menus and dialogs in React, not with Bootstrap's JavaScript.
 - **Animation tool:** use CSS first; if it is not enough, propose one: Motion for interface parts, GSAP for scroll scenes, Lottie for drawings.
-- **3D is optional.** Use it only if seeing the product in 3D helps sell it. Then:
-  - Use current Three.js documentation, not old book code, with React Three Fiber. One small scene, one object, one light that throws a shadow at most.
+- **Every site has one 3D part**, on the home page unless I say otherwise. It shows the product, its material or how it is made, never random floating shapes. Offer me two or three ideas, for example a product that turns with the finger, a box that opens, or parts that come together on scroll. If I have no 3D file, build it from simple shapes. No 3D in checkout or staff screens. Rules:
+  - Use current Three.js documentation, not old book code, with React Three Fiber in a version that supports our React. One small scene, one object, one light that throws a shadow at most.
   - Get detail from pictures, not shapes: normal maps, shadows drawn into the texture, square textures of 512 or 1024px. Merge or instance repeated objects. No blur or glow passes. Models as separate files, without compression that needs WebAssembly.
   - Move by elapsed time, not by frame. Load it late, limit pixel ratio to 2, draw only when something changes, pause off-screen, resize with its box, free memory on leaving.
-  - Always have a still picture for weak phones, reduced motion and no WebGL. The page must still scroll over it.
+  - The headline, price and main button never wait for it. Always have a still picture for weak phones, reduced motion and no WebGL. The page must still scroll over it.
 
 ## 9. Quality and final check
 
@@ -224,6 +235,7 @@ Run `npm run build`, `npm run lint`, `npm run format:check` and `npm test -w web
 - [ ] Cancel an order, contact form, password reset, two-factor sign-in
 - [ ] Staff mark an order paid, upload a picture, read a message
 - [ ] 360, 768, 1024 and 1440px, text at 200%, keyboard only, reduced motion, light and dark: nothing scrolls sideways, no console errors, no broken links
+- [ ] The 3D part runs smoothly, does not block scrolling or the main button, and shows its still picture with reduced motion and without WebGL
 - [ ] Every page passes the screen check in section 6, has one clear next step and only real facts and pictures we may use
 - [ ] Every language: no missing translation, nothing cut off, an order with Arabic digits in the phone number works
 
