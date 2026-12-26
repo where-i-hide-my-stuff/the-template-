@@ -1,17 +1,24 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { OrderStatus } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { OrderStatus, PaymentMethod } from '@prisma/client';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsIn,
   IsInt,
+  IsOptional,
+  IsString,
   IsUUID,
+  Length,
+  Matches,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class OrderLineInput {
   @IsInt()
@@ -41,6 +48,42 @@ export class OrderInput {
   @IsUUID()
   @ApiProperty()
   requestId: string;
+
+  @IsIn(Object.values(PaymentMethod))
+  @ApiProperty({ enum: PaymentMethod })
+  paymentMethod: PaymentMethod;
+
+  // Number of the OMT, Whish or bank transfer, if already sent
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  @ApiPropertyOptional()
+  paymentReference?: string;
+
+  @Transform(trim)
+  @IsString()
+  @Length(1, 100)
+  @ApiProperty()
+  customerName: string;
+
+  @Transform(trim)
+  @Matches(/^\+?[0-9][0-9 ()-]{5,19}$/, { message: 'Enter a valid phone number' })
+  @ApiProperty()
+  phone: string;
+
+  @Transform(trim)
+  @IsString()
+  @Length(1, 300)
+  @ApiProperty()
+  address: string;
+
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  @ApiPropertyOptional()
+  note?: string;
 }
 
 export class OrderStatusInput {

@@ -1,8 +1,10 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { api } from './api';
+import { money, t } from './i18n';
+import { pictureData } from './picture';
 import { useBusy } from './useBusy';
 
-type Item = { id: number; name: string; priceCents: number; version: number };
+type Item = { id: number; name: string; priceCents: number; version: number; imageVersion: number | null };
 
 export function Items({ canEdit }: { canEdit: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
@@ -33,32 +35,42 @@ export function Items({ canEdit }: { canEdit: boolean }) {
     const form = e.currentTarget;
     const fields = new FormData(form);
     const item = { name: String(fields.get('name')), priceCents: Math.round(Number(fields.get('price')) * 100) };
-    once(() => {
-      const request = editing
-        ? api(`items/${editing.id}`, 'PATCH', { ...item, version: editing.version })
-        : api('items', 'POST', item);
-      return run(
-        request.then(() => {
-          form.reset();
-          setEditing(null);
-        }),
-      );
+    const file = fields.get('picture') as File;
+    once(async () => {
+      const request = async () => {
+        // Read the picture first, so a bad file saves nothing
+        const data = file.size ? await pictureData(file) : null;
+        const saved = editing
+          ? await api<Item>(`items/${editing.id}`, 'PATCH', { ...item, version: editing.version })
+          : await api<Item>('items', 'POST', item);
+        // If only the upload fails, the next try edits this item and does not add it twice
+        setEditing({ ...saved, imageVersion: editing?.imageVersion ?? null });
+        if (data) await api(`items/${saved.id}/image`, 'PUT', { data });
+        form.reset();
+        setEditing(null);
+      };
+      return run(request());
     });
   }
 
   return (
     <section>
-      <h2>Items</h2>
+      <h2>{t('Items')}</h2>
       <ul>
         {items.map((item) => (
           <li key={item.id}>
-            {item.name}: {(item.priceCents / 100).toFixed(2)}
+            {item.imageVersion && (
+              <img src={`/api/items/${item.id}/image?v=${item.imageVersion}`} alt={item.name} loading="lazy" />
+            )}
+            <bdi>{item.name}</bdi>: {money(item.priceCents)}
             {canEdit && (
               <>
                 {' '}
-                <button onClick={() => setEditing(item)}>Edit</button>
-                <button onClick={() => confirm(`Delete ${item.name}?`) && run(api(`items/${item.id}`, 'DELETE'))}>
-                  Delete
+                <button onClick={() => setEditing(item)}>{t('Edit')}</button>
+                <button
+                  onClick={() => confirm(`${t('Delete?')} ${item.name}`) && run(api(`items/${item.id}`, 'DELETE'))}
+                >
+                  {t('Delete')}
                 </button>
               </>
             )}
@@ -69,8 +81,8 @@ export function Items({ canEdit }: { canEdit: boolean }) {
         <form key={editing?.id ?? 'new'} onSubmit={save}>
           <input
             name="name"
-            aria-label="Name"
-            placeholder="Name"
+            aria-label={t('Name')}
+            placeholder={t('Name')}
             maxLength={100}
             required
             defaultValue={editing?.name}
@@ -81,12 +93,24 @@ export function Items({ canEdit }: { canEdit: boolean }) {
             step="0.01"
             onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
             min="0"
-            aria-label="Price"
-            placeholder="Price"
+            aria-label={t('Price')}
+            placeholder={t('Price')}
             required
             defaultValue={editing ? editing.priceCents / 100 : ''}
           />
-          <button disabled={busy}>{editing ? 'Save' : 'Add item'}</button>
+          <label>
+            {t('Picture')}
+            <input name="picture" type="file" accept="image/jpeg,image/png,image/webp" />
+          </label>
+          {editing?.imageVersion && (
+            <button
+              type="button"
+              onClick={() => run(api(`items/${editing.id}/image`, 'DELETE').then(() => setEditing(null)))}
+            >
+              {t('Remove picture')}
+            </button>
+          )}
+          <button disabled={busy}>{t(editing ? 'Save' : 'Add item')}</button>
         </form>
       )}
       {error && <p role="alert">{error}</p>}

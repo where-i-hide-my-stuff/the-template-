@@ -83,6 +83,10 @@ export class AccountService {
     if (user.role === 'ADMIN' && !admins) throw new BadRequestException('The last admin cannot be deleted');
     await this.db.$transaction([
       this.db.authToken.deleteMany({ where: { userId: id } }),
+      this.db.order.updateMany({
+        where: { userId: id },
+        data: { customerName: null, phone: null, address: null, note: null, paymentReference: null },
+      }),
       this.db.user.update({
         where: { id },
         data: {

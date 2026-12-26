@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, User } from './api';
+import { t } from './i18n';
 
 type Row = User & { id: number; disabled: boolean };
 
@@ -29,34 +30,34 @@ export function Users({ myEmail }: { myEmail: string }) {
 
   return (
     <section>
-      <h2>Users</h2>
+      <h2>{t('Users')}</h2>
       <ul>
         {users.map((user) => (
           <li key={user.id}>
             {user.email}{' '}
             {user.email === myEmail ? (
-              <em>(you)</em>
+              <em>{t('(you)')}</em>
             ) : (
               <>
                 <select
-                  aria-label={`Role of ${user.email}`}
+                  aria-label={`${t('Role')}: ${user.email}`}
                   value={user.role}
                   onChange={(e) => change(user.id, { role: e.target.value as Row['role'] })}
                 >
-                  <option>ADMIN</option>
-                  <option>STAFF</option>
-                  <option>CUSTOMER</option>
+                  <option value="ADMIN">{t('ADMIN')}</option>
+                  <option value="STAFF">{t('STAFF')}</option>
+                  <option value="CUSTOMER">{t('CUSTOMER')}</option>
                 </select>{' '}
                 <button onClick={() => change(user.id, { disabled: !user.disabled })}>
-                  {user.disabled ? 'Enable' : 'Disable'}
+                  {t(user.disabled ? 'Enable' : 'Disable')}
                 </button>
               </>
             )}
           </li>
         ))}
       </ul>
-      {page > 1 && <button onClick={() => setPage(page - 1)}>Previous</button>}
-      {hasMore && <button onClick={() => setPage(page + 1)}>Next</button>}
+      {page > 1 && <button onClick={() => setPage(page - 1)}>{t('Previous')}</button>}
+      {hasMore && <button onClick={() => setPage(page + 1)}>{t('Next')}</button>}
       {error && <p role="alert">{error}</p>}
     </section>
   );

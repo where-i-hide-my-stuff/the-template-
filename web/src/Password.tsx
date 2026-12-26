@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { api } from './api';
+import { t } from './i18n';
 
 export function Password() {
   const [message, setMessage] = useState('');
@@ -11,33 +12,33 @@ export function Password() {
     api('auth/password', 'POST', Object.fromEntries(new FormData(form)))
       .then(() => {
         form.reset();
-        setMessage('Password changed');
+        setMessage(t('Password changed'));
       })
       .catch((error: Error) => setMessage(error.message));
   }
 
   return (
     <section>
-      <h2>Change password</h2>
+      <h2>{t('Change password')}</h2>
       <form onSubmit={submit}>
         <input
           name="currentPassword"
           type="password"
-          aria-label="Current password"
-          placeholder="Current password"
+          aria-label={t('Current password')}
+          placeholder={t('Current password')}
           autoComplete="current-password"
           required
         />
         <input
           name="newPassword"
           type="password"
-          aria-label="New password (8+ characters)"
-          placeholder="New password (8+ characters)"
+          aria-label={t('New password (8+ characters)')}
+          placeholder={t('New password (8+ characters)')}
           autoComplete="new-password"
           minLength={8}
           required
         />
-        <button>Change password</button>
+        <button>{t('Change password')}</button>
       </form>
       {message && <p role="status">{message}</p>}
     </section>

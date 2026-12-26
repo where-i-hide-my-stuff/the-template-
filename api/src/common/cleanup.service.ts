@@ -3,7 +3,7 @@ import { PrismaService } from '../database/prisma.service';
 
 const day = 86_400_000;
 
-// Once a day: removes expired email links and audit entries older than AUDIT_KEEP_DAYS (0 keeps them all)
+// Once a day: removes expired email links, and old audit entries and contact messages (0 days keeps them all)
 @Injectable()
 export class CleanupService implements OnModuleInit, OnModuleDestroy {
   private log = new Logger('Cleanup');
@@ -26,5 +26,9 @@ export class CleanupService implements OnModuleInit, OnModuleDestroy {
     const keep = Number(process.env.AUDIT_KEEP_DAYS ?? 365);
     if (keep > 0)
       await this.db.auditLog.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - keep * day) } } });
+    const messages = Number(process.env.CONTACT_KEEP_DAYS ?? 365);
+    if (messages > 0) {
+      await this.db.contactMessage.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - messages * day) } } });
+    }
   }
 }

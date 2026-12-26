@@ -6,6 +6,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { SkipThrottle, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import { json } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { existsSync } from 'node:fs';
@@ -14,6 +15,9 @@ import { Public } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { DatabaseModule } from './database/database.module';
 import { PrismaService } from './database/prisma.service';
+import { ContactModule } from './contact/contact.module';
+import { MailModule } from './mail/mail.module';
+import { useRequestLanguage } from './mail/texts';
 import { CleanupService } from './common/cleanup.service';
 import { ErrorFilter } from './common/error.filter';
 import { ItemsModule } from './items/items.module';
@@ -46,11 +50,13 @@ class HealthController {
     // Every route: this many requests per minute per IP. Sensitive routes set lower limits
     ThrottlerModule.forRoot([{ limit: Number(process.env.RATE_LIMIT || 100), ttl: 60_000 }]),
     DatabaseModule,
+    MailModule,
     AuthModule,
     UsersModule,
     // Add new feature modules here
     ItemsModule,
     OrdersModule,
+    ContactModule,
   ],
   controllers: [HealthController],
   providers: [CleanupService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
@@ -58,7 +64,7 @@ class HealthController {
 class AppModule {}
 
 export async function createApp() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
   // Behind a proxy, set TRUST_PROXY to the number of proxies so rate limits see the real client IP
   if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
   app.setGlobalPrefix('api');
@@ -74,6 +80,10 @@ export async function createApp() {
     next();
   });
   app.use(cookieParser());
+  // Request bodies are small, except picture uploads
+  app.use('/api/items/:id/image', json({ limit: '3mb' }));
+  app.use(json());
+  app.use(useRequestLanguage);
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new ErrorFilter());
   if (!development) serveWebsite(app);

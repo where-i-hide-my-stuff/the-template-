@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { api } from './api';
+import { t } from './i18n';
 
 type Type = 'verify' | 'reset' | 'email';
 type Props = { type: Type; token: string; onDone: (message: string) => void };
@@ -21,27 +22,27 @@ export function EmailLink({ type, token, onDone }: Props) {
     const password = String(new FormData(e.currentTarget).get('password'));
     setError('');
     api(page.path, 'POST', reset ? { token, newPassword: password } : { token, password })
-      .then(() => onDone(`${page.done} You can sign in.`))
+      .then(() => onDone(`${t(page.done)} ${t('You can sign in.')}`))
       .catch((failure: Error) => setError(failure.message));
   }
 
   return (
     <main>
-      <h1>{page.title}</h1>
+      <h1>{t(page.title)}</h1>
       <form onSubmit={submit}>
         <input
           name="password"
           type="password"
           minLength={8}
           required
-          aria-label="Password"
-          placeholder={reset ? 'New password (8+ characters)' : 'Your password'}
+          aria-label={t('Password')}
+          placeholder={t(reset ? 'New password (8+ characters)' : 'Your password')}
           autoComplete={reset ? 'new-password' : 'current-password'}
         />
-        <button>{page.button}</button>
+        <button>{t(page.button)}</button>
       </form>
       {error && <p role="alert">{error}</p>}
-      <button onClick={() => onDone('')}>Back to sign in</button>
+      <button onClick={() => onDone('')}>{t('Back to sign in')}</button>
     </main>
   );
 }

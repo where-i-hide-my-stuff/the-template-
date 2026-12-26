@@ -7,6 +7,7 @@ import { audit } from '../common/audit';
 import { AccountService } from './account.service';
 import { idleSeconds } from './session';
 import { MailService } from '../mail/mail.service';
+import { texts } from '../mail/texts';
 import { PrismaService } from '../database/prisma.service';
 
 // Compared against when the email is unknown, so both cases take the same time
@@ -38,7 +39,7 @@ export class AuthService {
       if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
       const user = await this.db.user.findUniqueOrThrow({ where: { email: address } });
       if (!user.emailVerified && this.mail.verificationRequired) await this.sendVerification(user);
-      else this.mail.send(address, 'You already have an account', 'Sign in, or use "Forgot password" if you need to.');
+      else this.mail.send(address, ...texts().haveAccount());
     }
   }
 
@@ -64,7 +65,7 @@ export class AuthService {
     const user = await this.db.user.findUnique({ where: { email: email.toLowerCase() } });
     if (!user || user.disabled) return;
     const link = await this.createLink(user.id, 'RESET_PASSWORD', 'reset', 1);
-    this.mail.send(user.email, 'Reset your password', `Set a new password (the link works for 1 hour):\n${link}`);
+    this.mail.send(user.email, ...texts().reset(link));
   }
 
   async resetPassword(token: string, newPassword: string) {
@@ -103,20 +104,12 @@ export class AuthService {
     if (!(await compare(password, user.password))) throw new BadRequestException('Password is incorrect');
     // Same answer when the address is taken, so nobody can find out who has an account
     if (await this.db.user.findUnique({ where: { email: address } })) {
-      this.mail.send(address, 'You already have an account', 'Someone tried to use this address for another account.');
+      this.mail.send(address, ...texts().addressTaken());
       return;
     }
     const link = await this.createLink(id, 'CHANGE_EMAIL', 'email', 1, address);
-    this.mail.send(
-      address,
-      'Confirm your new email',
-      `Open this link to finish the change (works for 1 hour):\n${link}`,
-    );
-    this.mail.send(
-      user.email,
-      'Your email is being changed',
-      'Someone asked to move your account to another address. If it was not you, change your password now.',
-    );
+    this.mail.send(address, ...texts().newEmail(link));
+    this.mail.send(user.email, ...texts().emailChanging());
   }
 
   async confirmEmailChange(token: string, password: string) {
@@ -142,11 +135,7 @@ export class AuthService {
 
   private async sendVerification(user: { id: number; email: string }) {
     const link = await this.createLink(user.id, 'VERIFY_EMAIL', 'verify', 24);
-    this.mail.send(
-      user.email,
-      'Confirm your email',
-      `Open this link to activate your account (works for 24 hours):\n${link}`,
-    );
+    this.mail.send(user.email, ...texts().verify(link));
   }
 
   private async createLink(userId: number, type: TokenType, name: string, hours: number, newEmail?: string) {
