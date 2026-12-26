@@ -1,7 +1,17 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { OrderStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsIn, IsInt, Max, Min, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsIn,
+  IsInt,
+  IsUUID,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
 export class OrderLineInput {
   @IsInt()
@@ -26,6 +36,11 @@ export class OrderInput {
   @Type(() => OrderLineInput)
   @ApiProperty({ type: [OrderLineInput] })
   lines: OrderLineInput[];
+
+  // A new random id for each order. Sending the same one again returns the first order
+  @IsUUID()
+  @ApiProperty()
+  requestId: string;
 }
 
 export class OrderStatusInput {

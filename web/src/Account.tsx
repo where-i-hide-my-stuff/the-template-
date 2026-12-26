@@ -47,6 +47,12 @@ export function Account({ isAdmin }: { isAdmin: boolean }) {
           Two-factor login is on. Save these backup codes now; each works once: <code>{codes.join(' ')}</code>
         </p>
       )}
+      <h2>Change email</h2>
+      <form onSubmit={(e) => send(e, 'auth/email', () => setMessage('Check the new address to finish the change.'))}>
+        <input name="newEmail" type="email" aria-label="New email" placeholder="New email" required />
+        <input name="password" type="password" aria-label="Password" placeholder="Your password" required />
+        <button>Change email</button>
+      </form>
       <h2>Your data</h2>
       <a href="/api/auth/export" download="my-data.json">
         Download my data

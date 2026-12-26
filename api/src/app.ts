@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import './common/money';
 import { Controller, Get, Module, ValidationPipe } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -13,6 +14,7 @@ import { Public } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { DatabaseModule } from './database/database.module';
 import { PrismaService } from './database/prisma.service';
+import { CleanupService } from './common/cleanup.service';
 import { ErrorFilter } from './common/error.filter';
 import { ItemsModule } from './items/items.module';
 import { OrdersModule } from './orders/orders.module';
@@ -20,6 +22,9 @@ import { requestLog } from './common/request-log';
 import { UsersModule } from './users/users.module';
 
 const development = process.env.NODE_ENV === 'development';
+if (!development && !process.env.TOTP_KEY) {
+  console.warn('Set TOTP_KEY. Without it, changing JWT_SECRET later breaks two-factor login for everyone.');
+}
 const origin = process.env.APP_ORIGIN || (development ? 'http://localhost:5173' : '');
 if (!origin) throw new Error('Set APP_ORIGIN to the public address of your site, e.g. https://example.com');
 
@@ -48,7 +53,7 @@ class HealthController {
     OrdersModule,
   ],
   controllers: [HealthController],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [CleanupService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 class AppModule {}
 

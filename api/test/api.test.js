@@ -199,7 +199,8 @@ test('orders: owners only, server prices, all or nothing', async () => {
   const ben = await makeUser('ben', 'CUSTOMER');
   const staff = await makeUser('clerk', 'STAFF');
   const item = await db().item.create({ data: { name: 'Cake', priceCents: 400 } });
-  const order = (lines, cookie = anna.cookie) => call('orders', { cookie, body: { lines } });
+  const order = (lines, cookie = anna.cookie, requestId = require('node:crypto').randomUUID()) =>
+    call('orders', { cookie, body: { lines, requestId } });
 
   assert.equal((await order([])).status, 400);
   assert.equal((await order([{ itemId: item.id, quantity: 1, priceCents: 1 }])).status, 400);
@@ -244,6 +245,91 @@ test('orders: owners only, server prices, all or nothing', async () => {
   await db().item.delete({ where: { id: item.id } });
   const kept = await (await call(`orders/${id}`, { cookie: anna.cookie })).json();
   assert.equal(kept.lines[0].name, 'Cake');
+});
+
+test('a repeated order request creates one order, also when sent at the same moment', async () => {
+  const me = await makeUser('twice', 'CUSTOMER');
+  const item = await db().item.create({ data: { name: 'Pie', priceCents: 100 } });
+  const requestId = require('node:crypto').randomUUID();
+  const send = (quantity) =>
+    call('orders', { cookie: me.cookie, body: { requestId, lines: [{ itemId: item.id, quantity }] } });
+  const ids = await Promise.all([send(1), send(1), send(1)].map(async (res) => (await (await res).json()).id));
+  assert.equal(new Set(ids).size, 1);
+  assert.equal((await (await send(1)).json()).id, ids[0]);
+  assert.equal((await send(2)).status, 409);
+  assert.equal(await db().order.count({ where: { userId: me.id } }), 1);
+});
+
+test('customers cancel only their own new orders; large totals work', async () => {
+  const me = await makeUser('cancel', 'CUSTOMER');
+  const other = await makeUser('other', 'CUSTOMER');
+  const item = await db().item.create({ data: { name: 'Car', priceCents: 900_000_000_000 } });
+  const body = { requestId: require('node:crypto').randomUUID(), lines: [{ itemId: item.id, quantity: 2 }] };
+  const order = await (await call('orders', { cookie: me.cookie, body })).json();
+  assert.equal(order.totalCents, 1_800_000_000_000);
+  const cancel = (cookie) => call(`orders/${order.id}/cancel`, { cookie, body: {} });
+  assert.equal((await cancel(other.cookie)).status, 404);
+  assert.equal((await cancel(me.cookie)).status, 200);
+  assert.equal((await cancel(me.cookie)).status, 409);
+});
+
+test('a backup code works once, and two used at the same moment both stay used', async () => {
+  const me = await makeUser('codes', 'CUSTOMER');
+  const sha = (value) => require('node:crypto').createHash('sha256').update(value).digest('hex');
+  const account = app.get(require('../dist/auth/account.service').AccountService);
+  await db().user.update({ where: { id: me.id }, data: { backupCodes: [sha('aaaaaaaaaa'), sha('bbbbbbbbbb')] } });
+  const user = { id: me.id, totpSecret: null };
+  const used = await Promise.all(['aaaaaaaaaa', 'bbbbbbbbbb', 'aaaaaaaaaa'].map((c) => account.useCode(user, c)));
+  assert.equal(used.filter(Boolean).length, 2);
+  assert.deepEqual((await db().user.findUnique({ where: { id: me.id } })).backupCodes, []);
+});
+
+test('changing email needs the password and the link sent to the new address', async () => {
+  const me = await makeUser('move', 'CUSTOMER');
+  const newEmail = `moved-${Date.now()}@example.com`;
+  const ask = (password_, to = newEmail) =>
+    call('auth/email', { cookie: me.cookie, body: { password: password_, newEmail: to } });
+  assert.equal((await ask('wrong-password')).status, 400);
+  assert.equal((await ask(password, 'x@deleted.invalid')).status, 400);
+  assert.equal((await ask(password)).status, 200);
+  assert.equal(mails.findLast((mail) => mail.to === me.email).subject, 'Your email is being changed');
+  const token = linkToken(newEmail);
+  const confirm = (pass) => call('auth/email/confirm', { body: { token, password: pass } });
+  assert.equal((await confirm('wrong-password')).status, 400);
+  assert.equal((await confirm(password)).status, 200);
+  assert.equal((await confirm(password)).status, 400);
+  assert.equal((await call('auth/me', { cookie: me.cookie })).status, 401);
+  assert.equal((await login(me.email, password)).status, 401);
+  const signedIn = await login(newEmail, password);
+  assert.equal(signedIn.status, 200);
+  const data = await (await call('auth/export', { cookie: cookieOf(signedIn) })).json();
+  assert.ok(data.activity.some((entry) => entry.action === 'email.changed'));
+  assert.ok(data.activity.some((entry) => entry.action === 'login'));
+});
+
+test('a deleted account cannot be enabled again', async () => {
+  const admin = await makeUser('keeper', 'ADMIN');
+  const gone = await makeUser('gone', 'CUSTOMER');
+  assert.equal((await call('auth/delete', { cookie: gone.cookie, body: { password } })).status, 200);
+  const res = await call(`users/${gone.id}`, { method: 'PATCH', cookie: admin.cookie, body: { disabled: false } });
+  assert.equal(res.status, 400);
+});
+
+test('cleanup removes expired links and old audit entries only', async () => {
+  const me = await makeUser('tidy', 'CUSTOMER');
+  const old = new Date(Date.now() - 400 * 86_400_000);
+  await db().auditLog.create({ data: { action: 'old', actorId: me.id, targetId: me.id, createdAt: old } });
+  await db().auditLog.create({ data: { action: 'new', actorId: me.id, targetId: me.id } });
+  await db().authToken.create({
+    data: { userId: me.id, type: 'RESET_PASSWORD', tokenHash: `x${me.id}`, expiresAt: old },
+  });
+  await app.get(require('../dist/common/cleanup.service').CleanupService).run();
+  const left = await db().auditLog.findMany({ where: { actorId: me.id } });
+  assert.deepEqual(
+    left.map((entry) => entry.action),
+    ['new'],
+  );
+  assert.equal(await db().authToken.count({ where: { userId: me.id } }), 0);
 });
 
 test('every request has an id', async () => {
