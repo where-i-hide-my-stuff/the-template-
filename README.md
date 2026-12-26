@@ -59,10 +59,10 @@ weekly dependency update requests.
 | `POST /api/v1/orders/:id/cancel` | Owner, while new |
 | `GET`, `POST /api/v1/orders`, `GET /api/v1/orders/:id` | Signed in (own orders; staff see all) |
 | `PATCH /api/v1/orders/:id` (`status`) | Admin, staff |
-| `GET /api/v1/items?page=1&limit=20` (returns `items` and `hasMore`) | Signed in |
-| `GET /api/v1/items/:id` | Signed in |
+| `GET /api/v1/items?page=1&limit=20` (returns `items` and `hasMore`) | Anyone |
+| `GET /api/v1/items/:id` | Anyone |
 | `GET /api/v1/orders/payment-info` | Signed in |
-| `GET /api/v1/items/:id/image` | Signed in |
+| `GET /api/v1/items/:id/image` | Anyone |
 | `PUT` (`data`: base64 JPEG, PNG or WebP, up to 2 MB), `DELETE /api/v1/items/:id/image` | Admin, staff |
 | `POST /api/v1/contact` | Anyone |
 | `GET /api/v1/contact`, `DELETE /api/v1/contact/:id` | Admin, staff |

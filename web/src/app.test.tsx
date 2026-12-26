@@ -139,14 +139,26 @@ test('two-factor login can be turned off', async () => {
 });
 
 // Last: it starts the whole app, which stays on the page
-test('a failed sign out keeps you signed in and says so', async () => {
+test('visitors see the items, and a failed sign out keeps you signed in and says so', async () => {
+  let signedIn = false;
   vi.stubGlobal('fetch', async (url: string) => {
+    if (url.endsWith('auth/login')) signedIn = true;
+    if (!signedIn && url.endsWith('auth/me')) return json({ message: 'Unauthorized' }, 401);
+    if (!signedIn && url.includes('items')) return json({ items: [item(1, 'Lamp')], hasMore: false });
     if (url.endsWith('auth/logout')) throw new TypeError('offline');
     if (url.endsWith('auth/me')) return json({ email: 'a@example.com', role: 'CUSTOMER' });
     return json({ items: [], hasMore: false });
   });
   document.body.innerHTML = '<div id="root"></div>';
   await import('./main');
+  expect(await screen.findByText(/Lamp/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Edit Lamp' })).toBeNull();
+  for (const [label, value] of [
+    ['Email', 'a@example.com'],
+    ['Password (8+ characters)', 'password12345'],
+  ])
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Sign out on all devices' }));
   expect((await screen.findByRole('alert')).textContent).toMatch(/still signed in/);
   expect(screen.getByRole('button', { name: 'Sign out on all devices' })).toBeTruthy();

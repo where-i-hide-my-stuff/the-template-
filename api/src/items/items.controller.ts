@@ -13,21 +13,24 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { CurrentUser, Roles } from '../auth/auth.guard';
+import { CurrentUser, Public, Roles } from '../auth/auth.guard';
 import { Page } from '../common/page';
 import { IdParam, ImageInput, ItemEdit, ItemInput, ItemVersion } from './item.dto';
 import { ItemsService } from './items.service';
 
 // Routes and who may use them. Database code is in items.service.ts
+// @Public: visitors can look without signing in. Remove it to make the items private
 @Controller('items')
 export class ItemsController {
   constructor(private items: ItemsService) {}
 
+  @Public()
   @Get()
   list(@Query() page: Page) {
     return this.items.list(page);
   }
 
+  @Public()
   @Get(':id')
   get(@Param() { id }: IdParam) {
     return this.items.get(id);
@@ -51,6 +54,7 @@ export class ItemsController {
     return this.items.remove(req.user.id, id, version);
   }
 
+  @Public()
   @Get(':id/image')
   @Throttle({ default: { limit: 600, ttl: 60_000 } })
   @Header('Cache-Control', 'private, max-age=86400')

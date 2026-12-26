@@ -682,3 +682,30 @@ test('item pictures: staff only, real pictures only, up to 2 MB', async () => {
   assert.equal((await call(path, { cookie: customer.cookie })).status, 404);
   assert.ok((await db().auditLog.count({ where: { actorId: staff.id, action: { startsWith: 'item.image' } } })) >= 2);
 });
+
+test('visitors see items and pictures without signing in, and nothing more', async () => {
+  const staff = await makeUser('shopkeeper', 'STAFF');
+  const body = { name: 'Window', priceCents: 700 };
+  const item = await (await call('items', { cookie: staff.cookie, body })).json();
+  const data = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(50, 7)]).toString('base64');
+  assert.equal(
+    (await call(`items/${item.id}/image`, { method: 'PUT', cookie: staff.cookie, body: { data } })).status,
+    200,
+  );
+
+  assert.equal((await call('items')).status, 200);
+  const seen = await (await call(`items/${item.id}`)).json();
+  assert.equal(seen.name, 'Window');
+  assert.equal((await call(`items/${item.id}/image`)).status, 200);
+  // An old or broken cookie must not hide the shop
+  assert.equal((await call('items', { cookie: 'token=broken' })).status, 200);
+
+  const path = `items/${item.id}`;
+  assert.equal((await call('items', { body })).status, 401);
+  assert.equal((await call(path, { method: 'PATCH', body: { ...body, version: 0 } })).status, 401);
+  assert.equal((await call(`${path}?version=0`, { method: 'DELETE' })).status, 401);
+  assert.equal((await call(`${path}/image`, { method: 'PUT', body: { data } })).status, 401);
+  assert.equal((await call(`${path}/image`, { method: 'DELETE' })).status, 401);
+  assert.equal((await call('orders')).status, 401);
+  assert.equal((await call('orders/payment-info')).status, 401);
+});

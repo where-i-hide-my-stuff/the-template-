@@ -8,6 +8,7 @@ import { Password } from './Password';
 import { Account } from './Account';
 import { Users } from './Users';
 import { Orders } from './Orders';
+import { CrashScreen } from './CrashScreen';
 import { brand } from './brand';
 import './styles.css';
 
@@ -130,7 +131,8 @@ function App() {
 
   return (
     <main>
-      <h1>Sign in</h1>
+      <h1>{brand.name}</h1>
+      <h2>Sign in to order</h2>
       <form onSubmit={submit}>
         <input name="email" type="email" aria-label="Email" placeholder="Email" required />
         <input
@@ -154,8 +156,13 @@ function App() {
       </form>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
+      <Items canEdit={false} />
     </main>
   );
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <CrashScreen>
+    <App />
+  </CrashScreen>,
+);
