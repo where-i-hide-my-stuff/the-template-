@@ -54,7 +54,7 @@ export function Account({ isAdmin }: { isAdmin: boolean }) {
         <button>Change email</button>
       </form>
       <h2>Your data</h2>
-      <a href="/api/auth/export" download="my-data.json">
+      <a href="/api/v1/auth/export" download="my-data.json">
         Download my data
       </a>
       <form

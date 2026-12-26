@@ -27,76 +27,47 @@ Open http://localhost:5173. If port 5432 is taken, change it in both
 For a new project offline, copy the folder without `node_modules` and run `npm ci --offline`.
 The packages and database image must have been downloaded once before.
 
-## Done (in the code now)
+## What is in the template
 
-**Accounts and access**
-- [x] Register, sign in, sign out (logout cancels the token)
-- [x] Roles ADMIN, STAFF, CUSTOMER, checked on the server
-- [x] Every route needs sign-in unless marked `@Public()`
-- [x] Password change (signs out other devices)
-- [x] Email verification and password reset by one-time link
-- [x] Admin screen to list users, change roles and disable accounts
+**Accounts:** register, sign in and out, email verification, password reset and change, email change,
+two-factor login with backup codes, data export, account deletion, admin user management.
 
-**Security**
-- [x] Password hashing (bcrypt, 72-byte limit) and secure login cookie
-- [x] Input validation, unknown fields rejected, CSRF checks
-- [x] Security headers on the API
-- [x] Rate limits on every route, stricter on sign-in and email routes
+**Security:** roles checked on the server, routes locked by default, bcrypt, secure cookies, CSRF checks,
+input validation, security headers, rate limits, account pause after wrong passwords, audit log.
 
-**Data and examples**
-- [x] Database migrations, first-admin setup, health check
-- [x] Feature folders, with the database code in services
-- [x] Items: list, view, create, edit, delete, with protection against overwriting edits
-- [x] API tests, with a separate test database required
-- [x] One error format for every error
-- [x] Database backup and restore commands
-- [x] One log line per request, with a request ID
-- [x] Database query timeouts
-- [x] Orders example: users see only their own, saved in one transaction
-- [x] Linter, formatter, unit and API tests
-- [x] API documentation page in development
-- [x] Huge item IDs are refused instead of causing a server error
+**Data:** migrations, items example, orders example with owner checks and transactions,
+database timeouts, backup and restore commands.
 
-**Running and delivery**
-- [x] Production start command, `PORT`, proxy setting and Dockerfile
-- [x] One server for the API and the built website in production
-- [x] CI workflow: build, tests, migration check, dependency audit and Docker start
+**Running it:** versioned API (`/api/v1`), one error format, request logs with IDs, health check,
+API documentation in development, Dockerfile, CI (lint, build, tests, audit, secret and code scans),
+weekly dependency update requests.
 
 | Route | Access |
 |---|---|
-| `POST /api/auth/register`, `/api/auth/login` | Anyone |
-| `POST /api/auth/logout` | Signed in |
-| `GET /api/auth/me` | Signed in |
-| `POST /api/auth/password` | Signed in |
-| `GET /api/users?page=1&limit=20` | Admin |
-| `PATCH /api/users/:id` (`role`, `disabled`) | Admin |
-| `GET /api/health` | Anyone |
-| `POST /api/auth/verify`, `/forgot`, `/reset`, `/email/confirm` | Anyone |
-| `POST /api/auth/email` (change email) | Signed in |
-| `POST /api/orders/:id/cancel` | Owner, while new |
-| `GET`, `POST /api/orders`, `GET /api/orders/:id` | Signed in (own orders; staff see all) |
-| `PATCH /api/orders/:id` (`status`) | Admin, staff |
-| `GET /api/items?page=1&limit=20` (returns `items` and `hasMore`) | Signed in |
-| `GET /api/items/:id` | Signed in |
-| `POST /api/items`, `PATCH` and `DELETE /api/items/:id` | Admin, staff |
+| `POST /api/v1/auth/register`, `/api/v1/auth/login` | Anyone |
+| `POST /api/v1/auth/logout` | Signed in |
+| `GET /api/v1/auth/me` | Signed in |
+| `POST /api/v1/auth/password` | Signed in |
+| `GET /api/v1/users?page=1&limit=20` | Admin |
+| `PATCH /api/v1/users/:id` (`role`, `disabled`) | Admin |
+| `GET /api/v1/health` | Anyone |
+| `POST /api/v1/auth/verify`, `/forgot`, `/reset`, `/email/confirm` | Anyone |
+| `POST /api/v1/auth/email` (change email) | Signed in |
+| `POST /api/v1/orders/:id/cancel` | Owner, while new |
+| `GET`, `POST /api/v1/orders`, `GET /api/v1/orders/:id` | Signed in (own orders; staff see all) |
+| `PATCH /api/v1/orders/:id` (`status`) | Admin, staff |
+| `GET /api/v1/items?page=1&limit=20` (returns `items` and `hasMore`) | Signed in |
+| `GET /api/v1/items/:id` | Signed in |
+| `POST /api/v1/items`, `PATCH` and `DELETE /api/v1/items/:id` | Admin, staff |
 
-## Not done (backend)
+## Still to do (needs a host or a real project)
 
-**Accounts**
-- [x] Account deletion (personal data erased, order records kept)
-- [x] Two-factor login (screen shown to admins)
-- [x] Two-factor backup codes
-- [x] Data export
-
-**Security and structure**
-- [x] Audit log for account and user changes (`GET /api/users/audit`)
-- [ ] Secret rotation notes
-- [ ] API versioning
-
-**Quality**
-- [ ] Code review checklist and a dependency update routine
-- [ ] Secret scan (Gitleaks) and code scan (Semgrep) in CI
-- [x] Threat model (`THREAT_MODEL.md`)
+- [ ] Hosting, domain and HTTPS redirect
+- [ ] Automatic backups stored elsewhere, and a restore test on the host
+- [ ] Error monitoring, uptime alerts and cost alerts
+- [ ] A rollback practised once
+- [ ] Security test of the deployed site
+- [ ] Refresh tokens (now one session of up to 1 day)
 
 ## Adding a feature
 
@@ -134,20 +105,34 @@ CI runs the build, tests, migration check, audit and a Docker start on every pus
 
 ## Production
 
+    npm ci
     npm run build
     npm run db:deploy -w api
     npm start
 
-Or build the `Dockerfile`, which does the migrations at start. One server serves both
-the API and the built website. Set `DATABASE_URL`, `JWT_SECRET`, `APP_ORIGIN` and,
-behind a proxy, `TRUST_PROXY=1`. Put it behind HTTPS: the login cookie needs it.
-Create the first admin with `node api/dist/seed.js` (needs `ADMIN_EMAIL` and `ADMIN_PASSWORD`).
+`npm start` always runs in production mode. Or build the `Dockerfile`, which applies migrations at start.
+One server serves both the API and the built website. Put it behind HTTPS: the login cookie needs it.
 
-## API documentation
+| Setting | Value |
+|---|---|
+| `DATABASE_URL` | Your production database |
+| `JWT_SECRET` | 32+ random characters, different from development |
+| `TOTP_KEY` | Another long random value; it encrypts two-factor secrets |
+| `APP_ORIGIN` | The public address, for example `https://example.com` |
+| `HOST` | `0.0.0.0` on most hosts. Already set in the Dockerfile |
+| `PORT` | Only if your host does not set it (default 3000) |
+| `TRUST_PROXY` | Number of proxies in front, usually `1` |
+| `SMTP_URL`, `MAIL_FROM` | From your email service |
 
-With `npm run dev`, open http://localhost:5173/api/docs to see and try every route.
-Sign in there with `POST /api/auth/login` first. It is switched off in production.
-New input fields need `@ApiProperty()` to show up.
+Create the first admin with `node --env-file-if-exists=.env api/dist/seed.js`
+(needs `ADMIN_EMAIL` and `ADMIN_PASSWORD`).
+
+## Changing secrets
+
+- `JWT_SECRET`: replace it and restart. Everyone signs in again. If `TOTP_KEY` was never set,
+  first set `TOTP_KEY` to the old `JWT_SECRET`, or two-factor login stops working.
+- `TOTP_KEY`: changing it breaks two-factor login for everyone. Each user has to set it up again.
+- Database and email passwords: create the new one, update the settings, restart, then delete the old one.
 
 ## Email
 
@@ -155,11 +140,6 @@ New accounts confirm their email before signing in, and can reset a forgotten pa
 In development, without `SMTP_URL`, emails are printed in the terminal: open the link from there.
 In production set `SMTP_URL` and `MAIL_FROM` from any email service, or set
 `REQUIRE_EMAIL_VERIFICATION=false` to skip confirmation.
-
-## Code style
-
-    npm run lint
-    npm run format
 
 ## Records that belong to a user
 
@@ -183,62 +163,6 @@ For the local Docker database (`npm run db:up`):
 Restore overwrites the database. Backups are **not automatic**: schedule the backup
 command on the server, copy the files to another machine, and test a restore now and then.
 A hosted database needs the host's own backups.
-
-## Default
-
-What a good backend for a website needs. Checked = already in this template.
-
-**Structure**
-- [x] One folder per feature
-- [x] Routes, business code and database kept apart
-- [x] Settings and secrets in `.env`, not in the code
-- [x] TypeScript strict mode
-- [x] One error format
-
-**Input and API**
-- [x] All input checked, unknown fields refused
-- [x] Users cannot set their own role
-- [x] Correct status codes
-- [x] Long lists split into pages
-- [x] API documentation (development only)
-- [ ] API versions
-
-**Login and access**
-- [x] Password hashing (bcrypt; Argon2 is stronger)
-- [ ] Short login token with a refresh token (now one token for 1 day)
-- [x] Safe cookies
-- [x] Roles checked on the server, routes locked by default
-- [x] Password change
-- [x] Password reset and email verification
-- [x] Users only see their own records (orders example)
-
-**Security**
-- [x] Security headers and CSRF protection
-- [x] Rate limits on all routes
-- [x] Dependency audit
-
-**Data**
-- [x] Migrations
-- [x] Unique rules in the database
-- [x] No silent overwrite when two people edit (items)
-- [x] Transactions for changes that must succeed together
-- [x] Database timeouts
-- [x] Backup and restore commands
-- [ ] Automatic backups stored elsewhere
-
-**Testing and quality**
-- [x] API tests for the main rules
-- [x] Unit tests (a small start)
-- [x] Build and tests on every push
-- [x] Linter and formatter
-
-**Running it**
-- [x] Health check
-- [x] Clean shutdown
-- [x] Docker and a production start command
-- [x] Request logs with IDs
-- [ ] Error monitoring and alerts
-- [ ] HTTPS, hosting and a rollback plan
 
 ## For each project: frontend
 
@@ -291,5 +215,6 @@ Sign in with a backup code. Without one, after checking who is asking, run in th
 
     UPDATE "User" SET "totpEnabled" = false, "totpSecret" = NULL WHERE email = 'admin@example.com';
 
-Sessions end after 30 idle minutes (one day at most). Five wrong passwords pause an account for a short time.
+Sessions end after 30 idle minutes (one day at most). Five wrong passwords pause an account for a short time. A browser that already signed in to it is
+not paused.
 Outside development, admins must turn on two-factor login to use admin features.

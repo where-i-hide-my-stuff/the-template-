@@ -57,10 +57,10 @@ export class AuthGuard implements CanActivate {
         .cookie('token', token, { ...cookie, maxAge: left * 1000 });
     }
 
-    // Admins without two-factor login count as customers, except on /api/auth where they turn it on
+    // Admins without two-factor login count as customers, except on /api/v1/auth where they turn it on
     const setting = process.env.REQUIRE_ADMIN_2FA;
     const required = setting ? setting === 'true' : process.env.NODE_ENV !== 'development';
-    const limited = required && user.role === 'ADMIN' && !user.totpEnabled && !req.path.startsWith('/api/auth/');
+    const limited = required && user.role === 'ADMIN' && !user.totpEnabled && !req.path.startsWith('/api/v1/auth/');
     const role: Role = limited ? 'CUSTOMER' : user.role;
     req.user = { id: user.id, email: user.email, role };
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>('roles', targets);
