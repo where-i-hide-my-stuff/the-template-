@@ -9,6 +9,8 @@ import { Account } from './Account';
 import { AuditLog } from './AuditLog';
 import { Users } from './Users';
 import { Orders } from './Orders';
+import { Contact } from './Contact';
+import { Messages } from './Messages';
 import { CrashScreen } from './CrashScreen';
 import { brand } from './brand';
 import './styles.css';
@@ -122,6 +124,7 @@ function App() {
         {/* The key reloads both lists when the role changes */}
         <Items key={`items-${role}`} canEdit={role !== 'CUSTOMER'} />
         <Orders key={`orders-${role}`} isStaff={role !== 'CUSTOMER'} />
+        {role === 'CUSTOMER' ? <Contact /> : <Messages />}
         {role === 'ADMIN' && <Users myEmail={user.email} />}
         {role === 'ADMIN' && <AuditLog />}
         <h2>Account settings</h2>
@@ -159,6 +162,7 @@ function App() {
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
       <Items canEdit={false} />
+      <Contact />
     </main>
   );
 }

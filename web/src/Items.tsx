@@ -2,10 +2,11 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { brand } from './brand';
 import { money } from './money';
+import { pictureData } from './picture';
 import { useBusy } from './useBusy';
 import { usePages } from './usePages';
 
-type Item = { id: number; name: string; priceCents: number; version: number };
+type Item = { id: number; name: string; priceCents: number; version: number; imageVersion: number | null };
 
 export function Items({ canEdit }: { canEdit: boolean }) {
   const [editing, setEditing] = useState<Item | null>(null);
@@ -52,15 +53,36 @@ export function Items({ canEdit }: { canEdit: boolean }) {
     const form = e.currentTarget;
     const fields = new FormData(form);
     const item = { name: String(fields.get('name')), priceCents: Math.round(Number(fields.get('price')) * 100) };
+    const file = (form.elements.namedItem('picture') as HTMLInputElement).files?.[0];
     once(() =>
       run(async () => {
-        if (editing) {
-          await api(`items/${editing.id}`, 'PATCH', { ...item, version: editing.version });
-          stopEditing();
-        } else {
-          await api('items', 'POST', item);
-          form.reset();
+        // Read the picture first, so a bad file saves nothing
+        const data = file ? await pictureData(file) : null;
+        const saved = editing
+          ? await api<Item>(`items/${editing.id}`, 'PATCH', { ...item, version: editing.version })
+          : await api<Item>('items', 'POST', item);
+        if (data) {
+          try {
+            await api(`items/${saved.id}/image`, 'PUT', { data });
+          } catch (e) {
+            // The next try edits this item, so it is not added twice
+            setEditing(saved);
+            reload();
+            throw new Error(`The item was saved, but not its picture: ${(e as Error).message}`, { cause: e });
+          }
         }
+        if (editing) stopEditing();
+        else form.reset();
+      }),
+    );
+  }
+
+  function removePicture(item: Item) {
+    if (!confirm(`Remove the picture of ${item.name}?`)) return;
+    once(() =>
+      run(async () => {
+        await api(`items/${item.id}/image`, 'DELETE');
+        stopEditing();
       }),
     );
   }
@@ -79,6 +101,9 @@ export function Items({ canEdit }: { canEdit: boolean }) {
       <ul>
         {items.map((item) => (
           <li key={item.id}>
+            {item.imageVersion && (
+              <img src={`/api/v1/items/${item.id}/image?v=${item.imageVersion}`} alt={item.name} loading="lazy" />
+            )}
             {item.name}: {money(item.priceCents)}
             {canEdit && (
               <>
@@ -121,6 +146,14 @@ export function Items({ canEdit }: { canEdit: boolean }) {
               required
               defaultValue={editing ? editing.priceCents / 100 : ''}
             />
+            <label>
+              Picture (JPEG, PNG or WebP) <input name="picture" type="file" accept="image/jpeg,image/png,image/webp" />
+            </label>
+            {editing?.imageVersion && (
+              <button type="button" disabled={busy} onClick={() => removePicture(editing)}>
+                Remove picture
+              </button>
+            )}
             <button disabled={busy}>{editing ? 'Save' : 'Add item'}</button>
             {editing && (
               <button type="button" onClick={stopEditing}>

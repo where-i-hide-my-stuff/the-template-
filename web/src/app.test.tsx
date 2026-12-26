@@ -3,12 +3,17 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { Account } from './Account';
 import { AuditLog } from './AuditLog';
+import { Contact } from './Contact';
 import { Items } from './Items';
+import { Messages } from './Messages';
 import { Orders } from './Orders';
 import { Users } from './Users';
 
+// The test browser cannot read pictures
+vi.mock('./picture', () => ({ pictureData: async () => 'cGljdHVyZQ==' }));
+
 const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status });
-const item = (id: number, name: string) => ({ id, name, priceCents: 100, version: 0 });
+const item = (id: number, name: string) => ({ id, name, priceCents: 100, version: 0, imageVersion: null });
 
 // Two pages of items, one item on each
 const twoPages = async (url: string) => {
@@ -158,6 +163,80 @@ test('two-factor login can be turned off', async () => {
   fireEvent.submit(form);
   await vi.waitFor(() => expect(changed).toHaveBeenCalled());
   expect(changes(sent)).toEqual([{ route: 'POST auth/2fa/disable', body: { password: 'secret-1', code: '123456' } }]);
+});
+
+const choosePicture = () => {
+  const files = [new File(['picture'], 'lamp.png', { type: 'image/png' })];
+  fireEvent.change(screen.getByLabelText(/^Picture/), { target: { files } });
+};
+
+test('an item is added with its picture, and pictures are shown', async () => {
+  const sent = serve({
+    'GET items?page=1': { items: [{ ...item(1, 'Lamp'), imageVersion: 5 }], hasMore: false },
+    'POST items': item(2, 'Chair'),
+  });
+  render(<Items canEdit />);
+  expect((await screen.findByRole('img', { name: 'Lamp' })).getAttribute('src')).toBe('/api/v1/items/1/image?v=5');
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Chair' } });
+  fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '2.50' } });
+  choosePicture();
+  fireEvent.submit(screen.getByRole('button', { name: 'Add item' }).closest('form')!);
+  await vi.waitFor(() =>
+    expect(changes(sent)).toEqual([
+      { route: 'POST items', body: { name: 'Chair', priceCents: 250 } },
+      { route: 'PUT items/2/image', body: { data: 'cGljdHVyZQ==' } },
+    ]),
+  );
+});
+
+test('when only the picture fails, trying again does not add the item twice', async () => {
+  const routes: string[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const route = `${init?.method} ${url.replace('/api/v1/', '')}`;
+    if (!route.startsWith('GET')) routes.push(route);
+    if (route.startsWith('PUT')) return json({ message: 'Try later' }, 500);
+    return json(route.startsWith('GET') ? { items: [], hasMore: false } : item(2, 'Chair'));
+  });
+  render(<Items canEdit />);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Chair' } });
+  fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '1' } });
+  choosePicture();
+  fireEvent.submit(screen.getByRole('button', { name: 'Add item' }).closest('form')!);
+  expect((await screen.findByRole('alert')).textContent).toMatch(/item was saved, but not its picture: Try later/);
+  fireEvent.submit(screen.getByRole('button', { name: 'Save' }).closest('form')!);
+  await vi.waitFor(() => expect(routes).toEqual(['POST items', 'PUT items/2/image', 'PATCH items/2']));
+});
+
+test('a contact message is sent once and confirmed', async () => {
+  const sent = serve({ 'POST contact': { ok: true } });
+  render(<Contact />);
+  const values = { 'Your name': 'Anna', 'Your email': 'anna@example.com', Message: 'Are you open?' };
+  for (const [name, value] of Object.entries(values))
+    fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
+  const form = screen.getByRole('button', { name: 'Send message' }).closest('form')!;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  expect(await screen.findByText('Thank you. We got your message.')).toBeTruthy();
+  const body = { name: 'Anna', email: 'anna@example.com', message: 'Are you open?', website: '' };
+  expect(changes(sent)).toEqual([{ route: 'POST contact', body }]);
+});
+
+test('staff read messages, and deleting one asks first', async () => {
+  const message = { id: 4, name: 'Anna', email: 'anna@example.com', message: 'Are you open?' };
+  const sent = serve({
+    'GET contact?page=1': { items: [{ ...message, createdAt: '2026-01-02T10:00:00.000Z' }], hasMore: false },
+  });
+  const ask = vi.fn(() => false);
+  vi.stubGlobal('confirm', ask);
+  render(<Messages />);
+  expect(await screen.findByText('Are you open?')).toBeTruthy();
+  const button = screen.getByRole('button', { name: 'Delete the message from Anna' });
+  fireEvent.click(button);
+  expect(ask).toHaveBeenCalledTimes(1);
+  expect(changes(sent)).toEqual([]);
+  ask.mockReturnValue(true);
+  fireEvent.click(button);
+  await vi.waitFor(() => expect(changes(sent)).toMatchObject([{ route: 'DELETE contact/4' }]));
 });
 
 // Last: it starts the whole app, which stays on the page
