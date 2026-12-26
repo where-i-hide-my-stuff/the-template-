@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
 import { IsEmail, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
-import { Public, Roles } from '../auth/auth.guard';
+import { CurrentUser, Public, Roles } from '../auth/auth.guard';
+import { audit } from '../common/audit';
 import { Page } from '../common/page';
 import { Text } from '../common/text';
 import { PrismaService } from '../database/prisma.service';
@@ -72,8 +73,11 @@ export class ContactController {
 
   @Delete(':id')
   @Roles('ADMIN', 'STAFF')
-  async remove(@Param() { id }: MessageId) {
-    await this.db.contactMessage.delete({ where: { id } });
+  async remove(@Req() { user }: { user: CurrentUser }, @Param() { id }: MessageId) {
+    await this.db.$transaction(async (tx) => {
+      await tx.contactMessage.delete({ where: { id } });
+      await audit(tx, 'contact.deleted', user.id, id);
+    });
     return { ok: true };
   }
 }

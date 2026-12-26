@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { Account } from './Account';
+import { AuditLog } from './AuditLog';
 import { Items } from './Items';
 import { Orders } from './Orders';
 import { Users } from './Users';
@@ -122,6 +123,27 @@ test('changing users and orders asks first', async () => {
   ask.mockReturnValue(true);
   fireEvent.click(screen.getByRole('button', { name: 'Disable' }));
   await vi.waitFor(() => expect(changes(sent)).toEqual([{ route: 'PATCH users/2', body: { disabled: true } }]));
+});
+
+test('the audit log shows who did what, page by page', async () => {
+  const entry = { id: 9, action: 'item.deleted', actorId: 4, actorEmail: 'a@example.com', targetId: 12 };
+  const createdAt = '2026-01-02T10:00:00.000Z';
+  serve({
+    'GET users/audit?page=1': { items: [{ ...entry, createdAt }], hasMore: true },
+    'GET users/audit?page=2': {
+      items: [{ ...entry, id: 8, action: 'login', actorEmail: null, createdAt }],
+      hasMore: false,
+    },
+  });
+  render(<AuditLog />);
+  // Loaded only when someone wants to see it
+  expect(screen.queryByText(/item\.deleted/)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show audit log' }));
+  const row = await screen.findByText(/item\.deleted/);
+  expect(row.textContent).toMatch(/a@example\.com/);
+  expect(row.textContent).toMatch(/#12/);
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  expect((await screen.findByText(/login/)).textContent).toMatch(/user #4/);
 });
 
 test('two-factor login can be turned off', async () => {

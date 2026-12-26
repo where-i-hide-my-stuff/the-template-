@@ -6,6 +6,7 @@ import { Items } from './Items';
 import { EmailLink } from './EmailLink';
 import { Password } from './Password';
 import { Account } from './Account';
+import { AuditLog } from './AuditLog';
 import { Users } from './Users';
 import { Orders } from './Orders';
 import { CrashScreen } from './CrashScreen';
@@ -122,6 +123,7 @@ function App() {
         <Items key={`items-${role}`} canEdit={role !== 'CUSTOMER'} />
         <Orders key={`orders-${role}`} isStaff={role !== 'CUSTOMER'} />
         {role === 'ADMIN' && <Users myEmail={user.email} />}
+        {role === 'ADMIN' && <AuditLog />}
         <h2>Account settings</h2>
         <Password />
         <Account twoFactor={user.twoFactor} onTwoFactorChange={loadUser} />
