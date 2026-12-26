@@ -95,6 +95,9 @@ jobs:
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # On failure, show the reason on the run's summary page
+          exec > >(tee /tmp/publish.log) 2>&1
+          trap 'echo "::error::$(tail -n 3 /tmp/publish.log | tr "\n" " ")"' ERR
           # Image names are lowercase and cannot end in - _ or .
           image="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]' | sed 's/[-_.]*$//')"
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
