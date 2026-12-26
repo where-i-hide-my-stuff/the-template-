@@ -16,7 +16,7 @@ model Item {
   orderLines OrderLine[]
   id         Int      @id @default(autoincrement())
   name       String
-  priceCents Int
+  priceCents BigInt
   version    Int      @default(0)
   createdAt  DateTime @default(now())
 }
@@ -43,6 +43,7 @@ model User {
 enum TokenType {
   VERIFY_EMAIL
   RESET_PASSWORD
+  CHANGE_EMAIL
 }
 
 // One-time links sent by email. Only the hash of each token is stored.
@@ -52,6 +53,7 @@ model AuthToken {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   type      TokenType
   tokenHash String    @unique
+  newEmail  String?
   expiresAt DateTime
 
   @@index([userId])
@@ -68,10 +70,13 @@ model Order {
   userId     Int
   user       User        @relation(fields: [userId], references: [id])
   status     OrderStatus @default(NEW)
-  totalCents Int
+  totalCents BigInt
+  // Sent by the client, so a repeated request cannot create a second order
+  requestId  String?
   createdAt  DateTime    @default(now())
   lines      OrderLine[]
 
+  @@unique([userId, requestId])
   @@index([userId])
 }
 
@@ -83,7 +88,7 @@ model OrderLine {
   item       Item?  @relation(fields: [itemId], references: [id], onDelete: SetNull)
   // Copied from the item, so old orders do not change when the item does
   name       String
-  priceCents Int
+  priceCents BigInt
   quantity   Int
 
   @@index([orderId])

@@ -28,6 +28,7 @@ export class AuthService {
   // Answers the same whether or not the email is taken, so nobody can find out who has an account
   async register(email: string, password: string) {
     const address = email.toLowerCase();
+    this.refuseReserved(address);
     const passwordHash = await hash(password, 12);
     try {
       const user = await this.db.user.create({ data: { email: address, password: passwordHash } });
@@ -89,6 +90,56 @@ export class AuthService {
     this.log.log(`password reset user=${id}`);
   }
 
+  // Addresses of erased accounts must stay free
+  private refuseReserved(email: string) {
+    if (email.endsWith('@deleted.invalid')) throw new BadRequestException('This email cannot be used');
+  }
+
+  // Nothing changes until the link sent to the new address is confirmed
+  async requestEmailChange(id: number, password: string, newEmail: string) {
+    const address = newEmail.toLowerCase();
+    this.refuseReserved(address);
+    const user = await this.db.user.findUniqueOrThrow({ where: { id } });
+    if (!(await compare(password, user.password))) throw new BadRequestException('Password is incorrect');
+    // Same answer when the address is taken, so nobody can find out who has an account
+    if (await this.db.user.findUnique({ where: { email: address } })) {
+      this.mail.send(address, 'You already have an account', 'Someone tried to use this address for another account.');
+      return;
+    }
+    const link = await this.createLink(id, 'CHANGE_EMAIL', 'email', 1, address);
+    this.mail.send(
+      address,
+      'Confirm your new email',
+      `Open this link to finish the change (works for 1 hour):\n${link}`,
+    );
+    this.mail.send(
+      user.email,
+      'Your email is being changed',
+      'Someone asked to move your account to another address. If it was not you, change your password now.',
+    );
+  }
+
+  async confirmEmailChange(token: string, password: string) {
+    const found = await this.db.authToken.findFirst({
+      where: { tokenHash: sha256(token), type: 'CHANGE_EMAIL', expiresAt: { gt: new Date() } },
+      include: { user: true },
+    });
+    if (!found?.newEmail || found.user.disabled) throw badLink();
+    if (!(await compare(password, found.user.password))) throw new BadRequestException('Password is incorrect');
+    const email = found.newEmail;
+    await this.db.$transaction(async (tx) => {
+      const { count } = await tx.authToken.deleteMany({ where: { id: found.id } });
+      if (!count) throw badLink();
+      // Sign out everywhere: the sign-in name has changed
+      await tx.user.update({
+        where: { id: found.userId },
+        data: { email, emailVerified: true, tokenVersion: { increment: 1 } },
+      });
+      await tx.authToken.deleteMany({ where: { userId: found.userId } });
+      await audit(tx, 'email.changed', found.userId);
+    });
+  }
+
   private async sendVerification(user: { id: number; email: string }) {
     const link = await this.createLink(user.id, 'VERIFY_EMAIL', 'verify', 24);
     this.mail.send(
@@ -98,13 +149,13 @@ export class AuthService {
     );
   }
 
-  private async createLink(userId: number, type: TokenType, name: string, hours: number) {
+  private async createLink(userId: number, type: TokenType, name: string, hours: number, newEmail?: string) {
     const token = randomBytes(32).toString('base64url');
     // Only the newest link of each kind works
     await this.db.$transaction([
       this.db.authToken.deleteMany({ where: { userId, type } }),
       this.db.authToken.create({
-        data: { userId, type, tokenHash: sha256(token), expiresAt: new Date(Date.now() + hours * 3_600_000) },
+        data: { userId, type, newEmail, tokenHash: sha256(token), expiresAt: new Date(Date.now() + hours * 3_600_000) },
       }),
     ]);
     // After # the token stays in the browser and out of server logs
@@ -118,6 +169,7 @@ export class AuthService {
     const paused = !!user?.lockedUntil && user.lockedUntil > new Date();
     if (!user || !ok || user.disabled || paused) {
       if (user && !ok && !paused) await this.failed(user.id);
+      if (user) await audit(this.db, 'login.failed', user.id);
       this.log.warn(`login failed user=${user?.id ?? 'unknown'}`);
       throw new UnauthorizedException('Incorrect email or password');
     }
@@ -126,10 +178,14 @@ export class AuthService {
       throw new ForbiddenException('Confirm your email first. We sent you a new link.');
     }
     if (user.totpEnabled && !(await this.account.useCode(user, code))) {
-      if (code) await this.failed(user.id);
+      if (code) {
+        await this.failed(user.id);
+        await audit(this.db, 'login.failed', user.id);
+      }
       throw new UnauthorizedException('Enter a new 6-digit code from your authenticator app');
     }
     await this.db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
+    await audit(this.db, 'login', user.id);
     this.log.log(`login user=${user.id}`);
     const token = await this.sign(user.id, user.tokenVersion);
     return { token, user: { email: user.email, role: user.role } };

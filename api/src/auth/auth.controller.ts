@@ -87,6 +87,12 @@ class Reset {
   newPassword: string;
 }
 
+class EmailChange extends PasswordOnly {
+  @IsEmail()
+  @ApiProperty()
+  newEmail: string;
+}
+
 const perMinute = (limit: number) => Throttle({ default: { limit, ttl: 60_000 } });
 
 @Controller('auth')
@@ -138,6 +144,23 @@ export class AuthController {
   @perMinute(5)
   async reset(@Body() { token, newPassword }: Reset) {
     await this.auth.resetPassword(token, newPassword);
+    return { ok: true };
+  }
+
+  @Post('email')
+  @HttpCode(200)
+  @perMinute(3)
+  async changeEmail(@Req() req: SignedIn, @Body() { password, newEmail }: EmailChange) {
+    await this.auth.requestEmailChange(req.user.id, password, newEmail);
+    return { ok: true };
+  }
+
+  @Public()
+  @Post('email/confirm')
+  @HttpCode(200)
+  @perMinute(5)
+  async confirmEmail(@Body() { token, password }: Verify) {
+    await this.auth.confirmEmailChange(token, password);
     return { ok: true };
   }
 

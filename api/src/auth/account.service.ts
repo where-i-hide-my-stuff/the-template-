@@ -20,14 +20,13 @@ export class AccountService {
   }
 
   // Each code works only once
-  async useCode(user: { id: number; totpSecret: string | null; backupCodes: string[] }, code = '') {
+  async useCode(user: { id: number; totpSecret: string | null }, code = '') {
     if (code.length === 10) {
-      // A backup code is removed as it is used
+      // Checked and removed in one step, so two sign-ins at the same moment cannot undo each other
       const used = sha256(code);
-      const { count } = await this.db.user.updateMany({
-        where: { id: user.id, backupCodes: { has: used } },
-        data: { backupCodes: { set: user.backupCodes.filter((saved) => saved !== used) } },
-      });
+      const count = await this.db.$executeRaw`
+        UPDATE "User" SET "backupCodes" = array_remove("backupCodes", ${used})
+        WHERE "id" = ${user.id} AND ${used} = ANY("backupCodes")`;
       return count === 1;
     }
     const step = user.totpSecret && code.length === 6 ? matchStep(open(user.totpSecret), code) : undefined;
@@ -69,7 +68,12 @@ export class AccountService {
       select: { email: true, role: true, createdAt: true, emailVerified: true },
     });
     const orders = await this.db.order.findMany({ where: { userId: id }, include: { lines: true } });
-    return { account, orders };
+    const activity = await this.db.auditLog.findMany({
+      where: { actorId: id },
+      select: { action: true, createdAt: true },
+      orderBy: { id: 'asc' },
+    });
+    return { account, orders, activity };
   }
 
   // Personal data is erased. The row stays, so order records remain complete.

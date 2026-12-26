@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api, User } from './api';
+import { api, signedOut, User } from './api';
+import { useBusy } from './useBusy';
 import { Items } from './Items';
 import { EmailLink } from './EmailLink';
 import { Password } from './Password';
@@ -18,7 +19,18 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState('');
   // Links sent by email look like /#verify=... or /#reset=...
-  const [link, setLink] = useState(() => location.hash.match(/^#(verify|reset)=([\w-]+)$/));
+  const [link, setLink] = useState(() => location.hash.match(/^#(verify|reset|email)=([\w-]+)$/));
+
+  const [busy, once] = useBusy();
+
+  useEffect(() => {
+    const show = () => {
+      setUser(null);
+      setNotice('Your session ended. Sign in again.');
+    };
+    window.addEventListener(signedOut, show);
+    return () => window.removeEventListener(signedOut, show);
+  }, []);
 
   useEffect(() => {
     api<User>('auth/me')
@@ -27,20 +39,22 @@ function App() {
       .finally(() => setLoading(false));
   }, []);
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
+  function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const action = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value');
     const body = Object.fromEntries(new FormData(e.currentTarget));
-    setError('');
-    setNotice('');
-    try {
-      if (action === 'register') {
-        await api('auth/register', 'POST', body);
-        setNotice('Check your email to finish creating your account.');
-      } else setUser(await api<User>('auth/login', 'POST', body));
-    } catch (err) {
-      setError((err as Error).message);
-    }
+    once(async () => {
+      setError('');
+      setNotice('');
+      try {
+        if (action === 'register') {
+          await api('auth/register', 'POST', body);
+          setNotice('Check your email to finish creating your account.');
+        } else setUser(await api<User>('auth/login', 'POST', body));
+      } catch (err) {
+        setError((err as Error).message);
+      }
+    });
   }
 
   async function logout() {
@@ -77,7 +91,7 @@ function App() {
 
   if (loading) return <main>Loading...</main>;
 
-  if (link) return <EmailLink type={link[1] as 'verify' | 'reset'} token={link[2]} onDone={closeLink} />;
+  if (link) return <EmailLink type={link[1] as 'verify' | 'reset' | 'email'} token={link[2]} onDone={closeLink} />;
 
   if (user)
     return (
@@ -110,8 +124,12 @@ function App() {
           required
         />
         <input name="code" aria-label="2FA code" placeholder="2FA code (only if turned on)" />
-        <button value="login">Sign in</button>
-        <button value="register">Create account</button>
+        <button value="login" disabled={busy}>
+          Sign in
+        </button>
+        <button value="register" disabled={busy}>
+          Create account
+        </button>
         <button type="button" onClick={(e) => forgot(String(new FormData(e.currentTarget.form!).get('email')))}>
           Forgot password
         </button>
