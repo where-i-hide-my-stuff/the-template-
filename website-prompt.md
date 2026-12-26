@@ -45,8 +45,8 @@ The backend is finished: work only in `web/`. If you think it must change, stop 
 - Brand colors and fonts:
 - Logo, photos, videos, 3D files (attach):
 - Tailwind or Bootstrap:
-- 3D (what it shows, and where):
-- Opening (video loop, 3D, or animated words and drawings):
+- 3D model (what it shows; attach it, or "build it"):
+- Video for the opening (what it shows; attach it, or "none yet"):
 - Animation (normal, lively or very lively):
 
 **Anything else**
@@ -59,8 +59,8 @@ The backend is finished: work only in `web/`. If you think it must change, stop 
 1. anything missing in the brief;
 2. style, colors and fonts;
 3. Tailwind or Bootstrap;
-4. the 3D: what it shows and where;
-5. the opening, and the other effects: normal, lively or very lively;
+4. the video and the 3D model: what each one shows;
+5. the other wow moments and effects: normal, lively or very lively;
 6. pages, and languages;
 7. logo, photos, videos and 3D files I have.
 
@@ -229,13 +229,17 @@ Picture someone with one thumb, half paying attention.
 ## 8. Movement and tools
 
 - Every animation has a job: show where something came from, show what a tap did, guide the eye, or show the brand's character. "It looks nice" is not a job.
-- **The opening is the wow moment.** When the home page opens, something already moves, and it could only belong to this business. Pick one with me:
-  - **Video loop:** 6 to 12 seconds, no sound, the end joins the start. Close shots of the product being made, poured, opened or used. Only my own video, or one we have a license for. If I have none, write me a simple list of shots to film with a phone, and use another opening until then.
-  - **3D:** the product comes together, opens or turns into place, then slowly moves. This is then the 3D part of the site.
-  - **Words and drawings:** the headline and the signature shape build themselves in a way that fits the product, then one part keeps moving gently.
-- **Opening rules:** it fills most of the first screen. The headline and main button are readable and work from the first moment: no loading screen, no "Enter" button, no waiting. The first build takes 2 seconds at most and plays once per visit; after that only the calm loop moves. Show a small pause button. With reduced motion or data saving, show a strong still picture. Skip it when the page opens from an email link (`/#verify=`, `/#reset=`, `/#email=`) or for signed-in staff.
-- **Video rules:** keep the file in `web/public`, MP4 (H.264), with `muted`, `loop`, `playsinline`, `autoplay` and a `poster` picture that looks good alone. At most about 2 MB on phones, in a tall crop, and 5 MB on computers. Load it after the text and poster, and pause it off-screen. If the phone refuses to play it, the poster stays. Darken it evenly behind text.
-- **Two or three more wow moments** lower on the home page, each different and each showing something: a product that changes as you scroll, steps that draw themselves, large words that move with the scroll, pictures that open into the next section. Leave calm sections between them, so each one is felt. They follow the finger and never take over the scroll.
+- **Every site has a video and a 3D model.** The home page opens with the video, already moving; the 3D model comes right after it as the second wow moment. They show different things, for example the video how it is made and the 3D the product itself. Both could only belong to this business.
+  - **Video loop:** 6 to 12 seconds, no sound, the end joins the start. Close shots of the product being made, poured, opened or used. Only my own video, or one we have a license for. If I have none, write me a simple list of shots to film with a phone. Until I send it, open with the 3D model and keep the place ready for the video.
+  - **3D model:** the product comes together, opens or turns into place, then people turn it with a finger.
+  - The headline may build itself over the video, in a way that fits the product.
+- **Opening rules:** it fills most of the first screen. The headline and main button are readable and work from the first moment: no loading screen, no "Enter" button, no waiting. The first build takes 2 seconds at most and plays once per visit; after that only the calm loop moves. Show a small pause button. With reduced motion, show the picture instead. Skip it when the page opens from an email link (`/#verify=`, `/#reset=`, `/#email=`) or for signed-in staff.
+- **Weak wifi: picture first, always.** Everyone gets a picture at once: a good frame of the video, and a still of the 3D model. The video starts from that same frame, so the change cannot be seen.
+  - Load the video only after the text and picture, and show it only when it can play without stopping. If it is not ready after about 8 seconds, cancel the download and keep the picture. Do the same for the 3D model, which starts loading only when people scroll near it (or right after the text, when it is the opening).
+  - Do not load either one when the browser reports data saving or a slow connection (`navigator.connection`). Safari and Firefox do not report it, so the time limit must work alone.
+  - The picture is a finished design, not an error: no spinner, no empty box, no message. Offer a small play button to load the video anyway.
+- **Video rules:** keep the file in `web/public`, MP4 (H.264), with `muted`, `loop`, `playsinline` and a `poster`. At most about 2 MB on phones, in a tall crop, and 5 MB on computers. Pictures at most about 150 KB on phones. Pause it off-screen. If the phone refuses to play it, the picture stays. Darken it evenly behind text.
+- **One or two more wow moments** lower on the home page, each different and each showing something: a product that changes as you scroll, steps that draw themselves, large words that move with the scroll, pictures that open into the next section. Leave calm sections between them, so each one is felt. They follow the finger and never take over the scroll.
 - For small parts, choose **3 to 5** effects in total, the same one for the same kind of element: arrow relay, letter roll, square fill, tracing line, lift and tilt, corner brackets, "Send" to "Sent" (only after the server confirms), selection hop, plus to cross, pen underline, cursor ring (computers only, keep the normal cursor). Hover effects also work with keyboard focus, and touch loses nothing.
 - **Time for small parts:** 150 to 300ms for small changes, up to 500ms for large ones. As fast as people can still follow, and fastest for what they use often. A new tap interrupts it; nobody waits for it.
 - **Character:** put two or three durations and easings in CSS variables and use only those. Soft and small for calm, slight overshoot for playful.
@@ -247,14 +251,14 @@ Picture someone with one thumb, half paying attention.
   - **Tailwind 4**, with `@tailwindcss/vite`: put the scales from section 6 in `@theme` and use only those, not its default colors. Move the element rules in `styles.css` into `@layer base`, or they override Tailwind's classes.
   - **Bootstrap 5:** change its colors, fonts, corners and spacing to ours, so it does not look like Bootstrap. Import only the parts used, because the full CSS is about 230 KB and the server does not compress it. Use its right-to-left file for Arabic. Build menus and dialogs in React, not with Bootstrap's JavaScript.
 - **Animation tool:** use CSS first; if it is not enough, propose one: Motion for interface parts, GSAP for scroll scenes, Lottie for drawings.
-- **Every site has one 3D part**, on the home page unless I say otherwise. It is the opening, or one of the wow moments. It shows the product, its material or how it is made, never random floating shapes. Offer me two or three ideas, for example a product that turns with the finger, a box that opens, or parts that come together on scroll. If I have no 3D file, build it from simple shapes. No 3D in checkout or staff screens. Rules:
+- **The 3D model** shows the product, its material or how it is made, never random floating shapes. Offer me two or three ideas, for example a product that turns with the finger, a box that opens, or parts that come together on scroll. If I have no 3D file, build it from simple shapes. No 3D in checkout or staff screens. Rules:
   - It must help people understand the product better or faster than a photo. If it does not, make it simpler.
   - Show me a simple sketch of the idea, with what moves and what a touch does, and wait for my OK before building it.
   - Move the object, not the whole view, so nobody feels sick. Show that it can be turned, and react to the touch at once.
   - Use current Three.js documentation, not old book code, with React Three Fiber in a version that supports our React. One small scene, one object, one light that throws a shadow at most.
   - Get detail from pictures, not shapes: normal maps, shadows drawn into the texture, square textures of 512 or 1024px. Merge or instance repeated objects. No blur or glow passes. Models as separate files, without compression that needs WebAssembly.
   - Move by elapsed time, not by frame. Load it late, limit pixel ratio to 2, draw only when something changes, pause off-screen, resize with its box, free memory on leaving.
-  - The headline, price and main button never wait for it. Always have a still picture for weak phones, reduced motion and no WebGL. The page must still scroll over it.
+  - The headline, price and main button never wait for it. Always have a still picture for weak wifi, weak phones, reduced motion and no WebGL. The page must still scroll over it.
 
 ## 9. Quality and final check
 
@@ -272,7 +276,8 @@ Run `npm run build`, `npm run lint`, `npm run format:check` and `npm test -w web
 - [ ] Staff mark an order paid, upload a picture, read a message
 - [ ] 360, 768, 1024 and 1440px, text at 200%, keyboard only, reduced motion, light and dark: nothing scrolls sideways, no console errors, no broken links
 - [ ] The opening moves within 3 seconds on a phone, loops without a visible jump, can be paused, and the headline and button work before it loads and if it fails
-- [ ] The 3D part runs smoothly, does not block scrolling or the main button, and shows its still picture with reduced motion and without WebGL
+- [ ] On a slow connection (test with the browser slowed to slow 3G, and with the video and 3D files blocked): the pictures show, the big downloads stop, and people can still order
+- [ ] The 3D model runs smoothly, does not block scrolling or the main button, and shows its still picture with reduced motion and without WebGL
 - [ ] Every page passes the screen check in section 6, has one clear next step and only real facts and pictures we may use
 - [ ] Every language: no missing translation, nothing cut off, an order with Arabic digits in the phone number works
 
