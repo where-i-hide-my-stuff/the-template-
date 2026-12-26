@@ -8,6 +8,9 @@ import { cookie } from './session';
 import { Public } from './auth.guard';
 import { AuthService } from './auth.service';
 
+// Backup codes have 20 characters, or 10 when an earlier version gave them out
+const codeFormat = /^(\d{6}|[a-f0-9]{10}|[a-f0-9]{20})$/;
+
 class Credentials {
   @IsEmail()
   @ApiProperty()
@@ -19,7 +22,7 @@ class Credentials {
   password: string;
 
   @ValidateIf((_, value) => value)
-  @Matches(/^(\d{6}|[a-f0-9]{10})$/, { message: 'Enter a 6-digit code or a backup code' })
+  @Matches(codeFormat, { message: 'Enter a 6-digit code or a backup code' })
   @ApiPropertyOptional()
   code?: string;
 }
@@ -32,13 +35,13 @@ class PasswordOnly {
 }
 
 class CodeOnly {
-  @Matches(/^(\d{6}|[a-f0-9]{10})$/, { message: 'Enter a 6-digit code or a backup code' })
+  @Matches(codeFormat, { message: 'Enter a 6-digit code or a backup code' })
   @ApiProperty()
   code: string;
 }
 
 class PasswordAndCode extends PasswordOnly {
-  @Matches(/^(\d{6}|[a-f0-9]{10})$/, { message: 'Enter a 6-digit code or a backup code' })
+  @Matches(codeFormat, { message: 'Enter a 6-digit code or a backup code' })
   @ApiProperty()
   code: string;
 }
@@ -138,8 +141,8 @@ export class AuthController {
   @Post('forgot')
   @HttpCode(200)
   @perMinute(3)
-  async forgot(@Body() { email }: EmailOnly) {
-    await this.auth.forgotPassword(email);
+  forgot(@Body() { email }: EmailOnly) {
+    this.auth.forgotPassword(email);
     return { ok: true };
   }
 

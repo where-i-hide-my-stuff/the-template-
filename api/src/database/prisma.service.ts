@@ -1,12 +1,13 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
+import { wholeNumber } from '../common/settings';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor() {
     // A slow or stuck query is stopped instead of freezing the app
-    const timeout = Number(process.env.DB_TIMEOUT_MS || 10_000);
+    const timeout = wholeNumber('DB_TIMEOUT_MS', 10_000, 1);
     super({
       adapter: new PrismaPg({
         connectionString: process.env.DATABASE_URL,

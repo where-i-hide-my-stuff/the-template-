@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { wholeNumber } from './settings';
 
 const day = 86_400_000;
 
@@ -7,6 +8,7 @@ const day = 86_400_000;
 @Injectable()
 export class CleanupService implements OnModuleInit, OnModuleDestroy {
   private log = new Logger('Cleanup');
+  private keep = wholeNumber('AUDIT_KEEP_DAYS', 365);
   private timer?: NodeJS.Timeout;
 
   constructor(private db: PrismaService) {}
@@ -23,8 +25,7 @@ export class CleanupService implements OnModuleInit, OnModuleDestroy {
 
   async run() {
     await this.db.authToken.deleteMany({ where: { expiresAt: { lt: new Date() } } });
-    const keep = Number(process.env.AUDIT_KEEP_DAYS ?? 365);
-    if (keep > 0)
-      await this.db.auditLog.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - keep * day) } } });
+    if (this.keep > 0)
+      await this.db.auditLog.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - this.keep * day) } } });
   }
 }

@@ -3,6 +3,26 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { orderTotal } = require('../dist/orders/order.total');
 const { requestLog } = require('../dist/common/request-log');
+const { wholeNumber, trueOrFalse } = require('../dist/common/settings');
+
+test('settings: blank means the default, and nonsense stops the start', () => {
+  const read = (value) => {
+    process.env.TEST_SETTING = value;
+    return wholeNumber('TEST_SETTING', 30, 1);
+  };
+  delete process.env.TEST_SETTING;
+  assert.equal(wholeNumber('TEST_SETTING', 30, 1), 30);
+  assert.equal(read(''), 30);
+  assert.equal(read('5'), 5);
+  for (const bad of ['true', '0', '-1', '1.5', '10m']) assert.throws(() => read(bad), /TEST_SETTING/);
+  process.env.TEST_SETTING = 'yes';
+  assert.throws(() => trueOrFalse('TEST_SETTING', true), /TEST_SETTING/);
+  process.env.TEST_SETTING = 'false';
+  assert.equal(trueOrFalse('TEST_SETTING', true), false);
+  process.env.TEST_SETTING = '';
+  assert.equal(trueOrFalse('TEST_SETTING', true), true);
+  delete process.env.TEST_SETTING;
+});
 
 test('order total is price times quantity, in cents', () => {
   assert.equal(orderTotal([]), 0);

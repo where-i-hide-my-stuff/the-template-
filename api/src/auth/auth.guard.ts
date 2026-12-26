@@ -9,6 +9,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Role } from '@prisma/client';
+import { trueOrFalse } from '../common/settings';
 import { cookie, idleSeconds, maxSessionSeconds } from './session';
 import { PrismaService } from '../database/prisma.service';
 
@@ -16,6 +17,9 @@ export type CurrentUser = { id: number; email: string; role: Role };
 
 export const Public = () => SetMetadata('public', true);
 export const Roles = (...roles: Role[]) => SetMetadata('roles', roles);
+
+const adminsNeed2fa = () => trueOrFalse('REQUIRE_ADMIN_2FA', process.env.NODE_ENV !== 'development');
+adminsNeed2fa(); // a wrong value stops the app at start
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -58,9 +62,8 @@ export class AuthGuard implements CanActivate {
     }
 
     // Admins without two-factor login count as customers, except on /api/v1/auth where they turn it on
-    const setting = process.env.REQUIRE_ADMIN_2FA;
-    const required = setting ? setting === 'true' : process.env.NODE_ENV !== 'development';
-    const limited = required && user.role === 'ADMIN' && !user.totpEnabled && !req.path.startsWith('/api/v1/auth/');
+    const limited =
+      adminsNeed2fa() && user.role === 'ADMIN' && !user.totpEnabled && !req.path.startsWith('/api/v1/auth/');
     const role: Role = limited ? 'CUSTOMER' : user.role;
     req.user = { id: user.id, email: user.email, role };
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>('roles', targets);

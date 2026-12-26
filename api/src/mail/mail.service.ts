@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { Email } from '@prisma/client';
 import { createTransport } from 'nodemailer';
+import { trueOrFalse } from '../common/settings';
 import { open, seal } from '../auth/secret-box';
 import { PrismaService } from '../database/prisma.service';
 
@@ -19,7 +20,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   private transport = process.env.SMTP_URL ? createTransport(process.env.SMTP_URL) : null;
   private timer?: NodeJS.Timeout;
   readonly siteUrl = process.env.APP_ORIGIN || 'http://localhost:5173';
-  readonly verificationRequired = process.env.REQUIRE_EMAIL_VERIFICATION !== 'false';
+  readonly verificationRequired = trueOrFalse('REQUIRE_EMAIL_VERIFICATION', true);
 
   constructor(private db: PrismaService) {}
 

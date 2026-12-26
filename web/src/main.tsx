@@ -105,7 +105,7 @@ function App() {
         <p>
           {user.email} ({user.role})
         </p>
-        <button onClick={logout}>Sign out</button>
+        <button onClick={logout}>Sign out on all devices</button>
         {error && <p role="alert">{error}</p>}
         <Items canEdit={user.role !== 'CUSTOMER'} />
         <Orders isStaff={user.role !== 'CUSTOMER'} />

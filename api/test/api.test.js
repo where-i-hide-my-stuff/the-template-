@@ -177,12 +177,22 @@ test('registering a taken email looks the same as a new one', async () => {
   assert.equal((await login(me.email, password)).status, 200);
 });
 
+// "Forgot password" answers before its email is prepared, so wait for it
+async function mailTo(to, subject) {
+  for (let i = 0; i < 200; i++) {
+    if (mails.some((mail) => mail.to === to && mail.subject === subject)) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(`No "${subject}" email`);
+}
+
 test('password reset works once and signs out everywhere', async () => {
   const me = await makeUser('reset', 'CUSTOMER');
   const before = mails.length;
   assert.equal((await call('auth/forgot', { body: { email: 'nobody@example.com' } })).status, 200);
   assert.equal(mails.length, before);
   assert.equal((await call('auth/forgot', { body: { email: me.email } })).status, 200);
+  await mailTo(me.email, 'Reset your password');
   const body = { token: linkToken(me.email), newPassword: 'fresh-password-1' };
   assert.equal((await call('auth/reset', { body })).status, 200);
   assert.equal((await call('auth/reset', { body })).status, 400);
@@ -194,6 +204,7 @@ test('password reset works once and signs out everywhere', async () => {
 test('expired links are refused', async () => {
   const me = await makeUser('late', 'CUSTOMER');
   await call('auth/forgot', { body: { email: me.email } });
+  await mailTo(me.email, 'Reset your password');
   await db().authToken.updateMany({ where: { userId: me.id }, data: { expiresAt: new Date(0) } });
   const body = { token: linkToken(me.email), newPassword: 'fresh-password-1' };
   assert.equal((await call('auth/reset', { body })).status, 400);
@@ -406,12 +417,17 @@ test('two-factor login, data export, account deletion and audit log', async () =
   const enabled = await call('auth/2fa/enable', { cookie, body: { code: totp(secret, step) } });
   assert.equal(enabled.status, 200);
   // Turning it on again must not hand out new backup codes without the password
-  const [first] = (await enabled.json()).codes;
+  const { codes } = await enabled.json();
+  const [first] = codes;
+  assert.match(first, /^[a-f0-9]{20}$/);
   const again = await call('auth/2fa/enable', { cookie, body: { code: first } });
   assert.equal(again.status, 400);
   assert.equal((await signIn()).status, 401);
   assert.equal((await signIn(totp(secret, step))).status, 401); // a used code is refused
   assert.equal((await signIn(totp(secret, step + 1))).status, 200);
+  assert.equal((await signIn(codes[1])).status, 200);
+  assert.equal((await signIn(codes[1])).status, 401);
+  // Shorter codes given out by earlier versions still work
   const user = await db.user.findUnique({ where: { email: address } });
   const backup = 'abcdef0123';
   const saved = require('node:crypto').createHash('sha256').update(backup).digest('hex');
@@ -503,4 +519,34 @@ test('two admins demoting each other at once still leaves one', async () => {
     call(`users/${to.id}`, { method: 'PATCH', cookie: from.cookie, body: { role: 'STAFF' } });
   await Promise.all([demote(a, b), demote(b, a)]);
   assert.equal(await db().user.count({ where: { role: 'ADMIN', disabled: false } }), 1);
+});
+
+test('a device cookie holding an object is ignored', async () => {
+  const body = { email: 'nobody@example.com', password };
+  for (const value of ['j:{"a":1}', 'j:{"length":1000}', 'j:[1,2]']) {
+    const res = await call('auth/login', { body, cookie: `device=${encodeURIComponent(value)}` });
+    assert.equal(res.status, 401);
+  }
+});
+
+test('an item version that is too large is refused as invalid input', async () => {
+  const staff = await makeUser('version', 'STAFF');
+  const item = await (await call('items', { cookie: staff.cookie, body: { name: 'V', priceCents: 1 } })).json();
+  const body = { name: 'V', priceCents: 1, version: 9999999999 };
+  assert.equal((await call(`items/${item.id}`, { method: 'PATCH', cookie: staff.cookie, body })).status, 400);
+});
+
+test('forgot password answers without waiting for the account lookup', async () => {
+  const users = db().user;
+  const original = users.findUnique;
+  let release;
+  users.findUnique = () => new Promise((resolve) => (release = () => resolve(null)));
+  try {
+    const answer = call('auth/forgot', { body: { email: 'nobody@example.com' } });
+    const late = new Promise((resolve) => setTimeout(() => resolve({ status: 'waited' }), 1000));
+    assert.equal((await Promise.race([answer, late])).status, 200);
+  } finally {
+    release?.();
+    users.findUnique = original;
+  }
 });

@@ -19,6 +19,7 @@ import { ErrorFilter } from './common/error.filter';
 import { ItemsModule } from './items/items.module';
 import { OrdersModule } from './orders/orders.module';
 import { requestLog } from './common/request-log';
+import { wholeNumber } from './common/settings';
 import { UsersModule } from './users/users.module';
 
 const development = process.env.NODE_ENV === 'development';
@@ -44,7 +45,7 @@ class HealthController {
 @Module({
   imports: [
     // Every route: this many requests per minute per IP. Sensitive routes set lower limits
-    ThrottlerModule.forRoot([{ limit: Number(process.env.RATE_LIMIT || 100), ttl: 60_000 }]),
+    ThrottlerModule.forRoot([{ limit: wholeNumber('RATE_LIMIT', 100, 1), ttl: 60_000 }]),
     DatabaseModule,
     AuthModule,
     UsersModule,
@@ -60,7 +61,7 @@ class AppModule {}
 export async function createApp() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   // Behind a proxy, set TRUST_PROXY to the number of proxies so rate limits see the real client IP
-  if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
+  app.set('trust proxy', wholeNumber('TRUST_PROXY', 0));
   app.setGlobalPrefix('api/v1');
   app.use(requestLog);
   app.use(helmet());

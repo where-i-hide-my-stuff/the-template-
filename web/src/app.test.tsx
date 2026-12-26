@@ -42,7 +42,7 @@ test('a failed sign out keeps you signed in and says so', async () => {
   });
   document.body.innerHTML = '<div id="root"></div>';
   await import('./main');
-  fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign out on all devices' }));
   expect((await screen.findByRole('alert')).textContent).toMatch(/still signed in/);
-  expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Sign out on all devices' })).toBeTruthy();
 });

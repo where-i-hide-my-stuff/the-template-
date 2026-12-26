@@ -22,7 +22,8 @@ export class AccountService {
 
   // Each code works only once
   async useCode(user: { id: number; totpSecret: string | null }, code = '') {
-    if (code.length === 10) {
+    // 20 characters, or 10 for codes given out by earlier versions
+    if (code.length === 20 || code.length === 10) {
       // Checked and removed in one step, so two sign-ins at the same moment cannot undo each other
       const used = sha256(code);
       const count = await this.db.$executeRaw`
@@ -51,7 +52,8 @@ export class AccountService {
     const user = await this.db.user.findUniqueOrThrow({ where: { id } });
     if (user.totpEnabled) throw new BadRequestException('Two-factor login is already on');
     if (!(await this.useCode(user, code))) throw new BadRequestException('Wrong code');
-    const codes = Array.from({ length: 8 }, () => randomBytes(5).toString('hex'));
+    // Long enough that a leaked database does not let anyone guess them
+    const codes = Array.from({ length: 8 }, () => randomBytes(10).toString('hex'));
     await this.db.user.update({ where: { id }, data: { totpEnabled: true, backupCodes: codes.map(sha256) } });
     await audit(this.db, '2fa.enabled', id);
     return { codes };

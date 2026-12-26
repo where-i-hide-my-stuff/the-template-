@@ -22,6 +22,7 @@ export class ItemInput {
 export class ItemEdit extends ItemInput {
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   @ApiProperty()
   version: number;
 }

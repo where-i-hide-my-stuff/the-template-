@@ -1,4 +1,5 @@
 import type { CookieOptions } from 'express';
+import { wholeNumber } from '../common/settings';
 
 export const cookie: CookieOptions = {
   httpOnly: true,
@@ -7,4 +8,4 @@ export const cookie: CookieOptions = {
 };
 export const maxSessionSeconds = 86_400;
 // Signed out after this long without activity
-export const idleSeconds = Number(process.env.IDLE_MINUTES ?? 30) * 60;
+export const idleSeconds = wholeNumber('IDLE_MINUTES', 30, 1) * 60;

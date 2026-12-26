@@ -60,7 +60,12 @@ export class AuthService {
     this.log.log(`email verified user=${found.userId}`);
   }
 
-  async forgotPassword(email: string) {
+  // Not awaited: the response time must not reveal whether the account exists
+  forgotPassword(email: string) {
+    void this.sendReset(email).catch((e: Error) => this.log.error(`forgot password: ${e.message}`));
+  }
+
+  private async sendReset(email: string) {
     const user = await this.db.user.findUnique({ where: { email: email.toLowerCase() } });
     if (!user || user.disabled) return;
     const link = await this.createLink(user.id, 'RESET_PASSWORD', 'reset', 1);
@@ -168,13 +173,14 @@ export class AuthService {
     return createHmac('sha256', key).update(`device:${user.id}:${user.password}`).digest('hex');
   }
 
-  async login(email: string, password: string, code?: string, device = '') {
+  async login(email: string, password: string, code?: string, device?: unknown) {
     const user = await this.db.user.findUnique({ where: { email: email.toLowerCase() } });
     const ok = await compare(password, user?.password ?? (await dummyHash));
     // A paused account gets the same answer as a wrong password, even with the right one
     // The pause stops strangers, so someone guessing cannot shut the owner out of their own browser
     const mark = user ? Buffer.from(this.deviceMark(user)) : undefined;
-    const sent = Buffer.from(device);
+    // A cookie starting with "j:" arrives as an object. Only text is safe to give to Buffer.from
+    const sent = Buffer.from(typeof device === 'string' ? device : '');
     const known = !!mark && sent.length === mark.length && timingSafeEqual(sent, mark);
     const paused = !known && !!user?.lockedUntil && user.lockedUntil > new Date();
     if (!user || !ok || user.disabled || paused) {
