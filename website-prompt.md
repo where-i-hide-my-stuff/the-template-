@@ -239,6 +239,9 @@ Picture someone with one thumb, half paying attention.
   - **Bootstrap 5:** change its colors, fonts, corners and spacing to ours, so it does not look like Bootstrap. Import only the parts used, because the full CSS is about 230 KB and the server does not compress it. Use its right-to-left file for Arabic. Build menus and dialogs in React, not with Bootstrap's JavaScript.
 - **Animation tool:** use CSS first; if it is not enough, propose one: Motion for interface parts, GSAP for scroll scenes, Lottie for drawings.
 - **Every site has one 3D part**, on the home page unless I say otherwise. It shows the product, its material or how it is made, never random floating shapes. Offer me two or three ideas, for example a product that turns with the finger, a box that opens, or parts that come together on scroll. If I have no 3D file, build it from simple shapes. No 3D in checkout or staff screens. Rules:
+  - It must help people understand the product better or faster than a photo. If it does not, make it simpler.
+  - Show me a simple sketch of the idea, with what moves and what a touch does, and wait for my OK before building it.
+  - Move the object, not the whole view, so nobody feels sick. Show that it can be turned, and react to the touch at once.
   - Use current Three.js documentation, not old book code, with React Three Fiber in a version that supports our React. One small scene, one object, one light that throws a shadow at most.
   - Get detail from pictures, not shapes: normal maps, shadows drawn into the texture, square textures of 512 or 1024px. Merge or instance repeated objects. No blur or glow passes. Models as separate files, without compression that needs WebAssembly.
   - Move by elapsed time, not by frame. Load it late, limit pixel ratio to 2, draw only when something changes, pause off-screen, resize with its box, free memory on leaving.
@@ -262,5 +265,7 @@ Run `npm run build`, `npm run lint`, `npm run format:check` and `npm test -w web
 - [ ] The 3D part runs smoothly, does not block scrolling or the main button, and shows its still picture with reduced motion and without WebGL
 - [ ] Every page passes the screen check in section 6, has one clear next step and only real facts and pictures we may use
 - [ ] Every language: no missing translation, nothing cut off, an order with Arabic digits in the phone number works
+
+Then give me a five-minute test to try with three people on their own phones, at least one who has never seen the site: two or three real tasks (one with the 3D part, one order), what to watch without helping (where they stop, mistakes, time), and three questions to ask after (what was hard, what the 3D told them, whether anything felt uncomfortable). Fix what I bring back, then give me the test again.
 
 Report what passed, failed, was skipped and why, was not tested (including a real phone) and was assumed, and list every `[PLACEHOLDER]` left. Never claim a check you did not run.
