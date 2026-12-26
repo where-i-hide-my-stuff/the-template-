@@ -23,6 +23,7 @@ The backend is finished: work only in `web/`. If you think it must change, stop 
 - Real proof (reviews with permission, years open, numbers): no reviews yet, so show none. Use the ingredients, the 6 months of drying and how the soap is made.
 - Style in three words, and sites I like: calm, solid, handmade. Sites: propose.
 - Logo, colors, real photos: propose the logo and colors. No photos yet: design with type, color and simple drawings, and list the photos to take. Idea to explore: the stamp pressed into each bar and the tall towers of drying soap.
+- Styling tool (plain CSS, Tailwind or Bootstrap): you decide.
 - Test items: Plain Olive Oil Bar $3.00, Laurel Bar $4.50, Sea Salt Bar $4.00, Thyme Bar $4.00, Box of 3 Plain Bars $8.00, Gift Box of 6 Bars $20.00.
 
 Make no health or skin claims.
@@ -196,8 +197,13 @@ Picture someone with one thumb, half paying attention.
 - **Continuity:** the cart and menu open from the same side and return there. What stays on screen does not jump. The pressed button itself shows loading, then done. Errors do not push the page around. Fade overlapping things as one group.
 - Animate only `transform` and `opacity`. Lists may follow one another by a few hundredths of a second.
 - No scroll-jacking, strong parallax, full-screen zooms or flashing. Anything moving longer than 5 seconds can be paused. With reduced motion, use a simple fade or nothing. Content is visible even if the animation fails. Checkout and staff screens stay almost still.
-- **Stack:** keep React, strict TypeScript, Vite and plain CSS. No Next.js, Tailwind or component library. Use CSS first; if it is not enough, propose one tool: Motion for interface parts, GSAP for scroll scenes, Lottie for drawings.
-- **3D** only if seeing the product in 3D helps sell it. Then:
+- **Stack:** keep React, strict TypeScript and Vite. No Next.js.
+- **Styling:** the project has plain CSS today. Use **one** of these for the whole site, never Tailwind and Bootstrap together, because they share class names. If I did not choose, propose one in step 1 with the reason.
+  - **Plain CSS:** nothing to install.
+  - **Tailwind 4**, with `@tailwindcss/vite`: put the scales from section 6 in `@theme` and use only those, not its default colors. Move the element rules in `styles.css` into `@layer base`, or they override Tailwind's classes.
+  - **Bootstrap 5:** change its colors, fonts, corners and spacing to ours, so it does not look like Bootstrap. Import only the parts used, because the full CSS is about 230 KB and the server does not compress it. Use its right-to-left file for Arabic. Build menus and dialogs in React, not with Bootstrap's JavaScript.
+- **Animation tool:** use CSS first; if it is not enough, propose one: Motion for interface parts, GSAP for scroll scenes, Lottie for drawings.
+- **3D is optional.** Use it only if seeing the product in 3D helps sell it. Then:
   - Use current Three.js documentation, not old book code, with React Three Fiber. One small scene, one object, one light that throws a shadow at most.
   - Get detail from pictures, not shapes: normal maps, shadows drawn into the texture, square textures of 512 or 1024px. Merge or instance repeated objects. No blur or glow passes. Models as separate files, without compression that needs WebAssembly.
   - Move by elapsed time, not by frame. Load it late, limit pixel ratio to 2, draw only when something changes, pause off-screen, resize with its box, free memory on leaving.
