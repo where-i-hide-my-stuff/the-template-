@@ -43,10 +43,11 @@ The backend is finished: work only in `web/`. If you think it must change, stop 
 - Style in three words:
 - Websites I like, and why:
 - Brand colors and fonts:
-- Logo, photos, 3D files (attach):
+- Logo, photos, videos, 3D files (attach):
 - Tailwind or Bootstrap:
 - 3D (what it shows, and where):
-- Animation (calm, normal or lively):
+- Opening (video loop, 3D, or animated words and drawings):
+- Animation (normal, lively or very lively):
 
 **Anything else**
 
@@ -59,9 +60,9 @@ The backend is finished: work only in `web/`. If you think it must change, stop 
 2. style, colors and fonts;
 3. Tailwind or Bootstrap;
 4. the 3D: what it shows and where;
-5. animation: calm, normal or lively, and which effects;
+5. the opening, and the other effects: normal, lively or very lively;
 6. pages, and languages;
-7. logo, photos and 3D files I have.
+7. logo, photos, videos and 3D files I have.
 
 Wait for my answers. Later, ask again before any big choice I have not made. "You decide" means choose and tell me. Never invent facts, reviews, numbers, stock or deadlines: write `[PLACEHOLDER: opening hours]`.
 
@@ -72,6 +73,7 @@ Wait for my answers. Later, ask again before any big choice I have not made. "Yo
    - pages and sections, with the job of each, and the real text of the home page;
    - three headlines: one says what is sold, one gives the main benefit, one names the hassle removed;
    - two different design directions (colors, fonts, shapes, a phone home sketch, the one thing people will remember) and your choice;
+   - three ideas for the opening, second by second, and your choice;
    - the 3D idea, effects and new packages, each with a reason.
 
    Then replace anything that could belong to any other website.
@@ -124,7 +126,7 @@ From step 2, look at your own screenshots at 360 and 1440px, run the screen chec
 
 Leave out any page or section without real content. People can arrive on any page, so each one says where they are and has one clear next step.
 
-- **Home:** offer, items with prices, proof, how it works, answers to the three doubts, final action. The first screen has a headline, one line of support, one real photo and one main button, and shows part of the next section.
+- **Home:** offer, items with prices, proof, how it works, answers to the three doubts, final action. The first screen has a headline, one line of support, the opening (section 8) and one main button, and shows part of the next section.
 - **Items** (named for the business: Menu, Shop): browse and fill the cart without an account. Picture, name, price, add; then a - / + control. "Load more" button.
 - **Cart:** lives in the browser as item ids and quantities only. Read the items again when it opens and say if a price changed or an item is gone.
 - **Checkout:** sign in here, not earlier, and keep the cart through sign-up and email confirmation. The email link may open in another browser where the cart is empty: tell people to come back to this tab. Ask only for name, phone, address, optional note, and payment if there is a choice, shown as two large cards. Fill in name, phone and address from their last order. Show the order, total, and delivery cost as text, because the server total does not include it. Then show the order number and what happens next.
@@ -227,18 +229,25 @@ Picture someone with one thumb, half paying attention.
 ## 8. Movement and tools
 
 - Every animation has a job: show where something came from, show what a tap did, guide the eye, or show the brand's character. "It looks nice" is not a job.
-- Choose **3 to 5** in total, the same one for the same kind of element: arrow relay, letter roll, square fill, tracing line, lift and tilt, corner brackets, "Send" to "Sent" (only after the server confirms), selection hop, plus to cross, pen underline, cursor ring (computers only, keep the normal cursor). Hover effects also work with keyboard focus, and touch loses nothing.
-- **Time:** 150 to 300ms for small changes, up to 500ms for large ones. As fast as people can still follow, and fastest for what they use often. A new tap interrupts it; nobody waits for it.
+- **The opening is the wow moment.** When the home page opens, something already moves, and it could only belong to this business. Pick one with me:
+  - **Video loop:** 6 to 12 seconds, no sound, the end joins the start. Close shots of the product being made, poured, opened or used. Only my own video, or one we have a license for. If I have none, write me a simple list of shots to film with a phone, and use another opening until then.
+  - **3D:** the product comes together, opens or turns into place, then slowly moves. This is then the 3D part of the site.
+  - **Words and drawings:** the headline and the signature shape build themselves in a way that fits the product, then one part keeps moving gently.
+- **Opening rules:** it fills most of the first screen. The headline and main button are readable and work from the first moment: no loading screen, no "Enter" button, no waiting. The first build takes 2 seconds at most and plays once per visit; after that only the calm loop moves. Show a small pause button. With reduced motion or data saving, show a strong still picture. Skip it when the page opens from an email link (`/#verify=`, `/#reset=`, `/#email=`) or for signed-in staff.
+- **Video rules:** keep the file in `web/public`, MP4 (H.264), with `muted`, `loop`, `playsinline`, `autoplay` and a `poster` picture that looks good alone. At most about 2 MB on phones, in a tall crop, and 5 MB on computers. Load it after the text and poster, and pause it off-screen. If the phone refuses to play it, the poster stays. Darken it evenly behind text.
+- **Two or three more wow moments** lower on the home page, each different and each showing something: a product that changes as you scroll, steps that draw themselves, large words that move with the scroll, pictures that open into the next section. Leave calm sections between them, so each one is felt. They follow the finger and never take over the scroll.
+- For small parts, choose **3 to 5** effects in total, the same one for the same kind of element: arrow relay, letter roll, square fill, tracing line, lift and tilt, corner brackets, "Send" to "Sent" (only after the server confirms), selection hop, plus to cross, pen underline, cursor ring (computers only, keep the normal cursor). Hover effects also work with keyboard focus, and touch loses nothing.
+- **Time for small parts:** 150 to 300ms for small changes, up to 500ms for large ones. As fast as people can still follow, and fastest for what they use often. A new tap interrupts it; nobody waits for it.
 - **Character:** put two or three durations and easings in CSS variables and use only those. Soft and small for calm, slight overshoot for playful.
 - **Continuity:** the cart and menu open from the same side and return there. What stays on screen does not jump. The pressed button itself shows loading, then done. Errors do not push the page around. Fade overlapping things as one group.
 - Animate only `transform` and `opacity`. Lists may follow one another by a few hundredths of a second.
-- No scroll-jacking, strong parallax, full-screen zooms or flashing. Anything moving longer than 5 seconds can be paused. With reduced motion, use a simple fade or nothing. Content is visible even if the animation fails. Checkout and staff screens stay almost still.
+- Outside the opening and the wow moments, movement stays small. No scroll-jacking, strong parallax, full-screen zooms or flashing. Anything moving longer than 5 seconds can be paused. With reduced motion, use a simple fade or nothing. Content is visible even if the animation fails. Checkout and staff screens stay almost still.
 - **Stack:** keep React, strict TypeScript and Vite. No Next.js.
 - **Styling:** use **Tailwind or Bootstrap**, the one I choose, for the whole site. Never both, because they share class names, and no other styling tool. The project has plain CSS today: move it to the chosen tool. Write your own CSS only for the scales, and for what the tool cannot do.
   - **Tailwind 4**, with `@tailwindcss/vite`: put the scales from section 6 in `@theme` and use only those, not its default colors. Move the element rules in `styles.css` into `@layer base`, or they override Tailwind's classes.
   - **Bootstrap 5:** change its colors, fonts, corners and spacing to ours, so it does not look like Bootstrap. Import only the parts used, because the full CSS is about 230 KB and the server does not compress it. Use its right-to-left file for Arabic. Build menus and dialogs in React, not with Bootstrap's JavaScript.
 - **Animation tool:** use CSS first; if it is not enough, propose one: Motion for interface parts, GSAP for scroll scenes, Lottie for drawings.
-- **Every site has one 3D part**, on the home page unless I say otherwise. It shows the product, its material or how it is made, never random floating shapes. Offer me two or three ideas, for example a product that turns with the finger, a box that opens, or parts that come together on scroll. If I have no 3D file, build it from simple shapes. No 3D in checkout or staff screens. Rules:
+- **Every site has one 3D part**, on the home page unless I say otherwise. It is the opening, or one of the wow moments. It shows the product, its material or how it is made, never random floating shapes. Offer me two or three ideas, for example a product that turns with the finger, a box that opens, or parts that come together on scroll. If I have no 3D file, build it from simple shapes. No 3D in checkout or staff screens. Rules:
   - It must help people understand the product better or faster than a photo. If it does not, make it simpler.
   - Show me a simple sketch of the idea, with what moves and what a touch does, and wait for my OK before building it.
   - Move the object, not the whole view, so nobody feels sick. Show that it can be turned, and react to the touch at once.
@@ -262,6 +271,7 @@ Run `npm run build`, `npm run lint`, `npm run format:check` and `npm test -w web
 - [ ] Cancel an order, contact form, password reset, two-factor sign-in
 - [ ] Staff mark an order paid, upload a picture, read a message
 - [ ] 360, 768, 1024 and 1440px, text at 200%, keyboard only, reduced motion, light and dark: nothing scrolls sideways, no console errors, no broken links
+- [ ] The opening moves within 3 seconds on a phone, loops without a visible jump, can be paused, and the headline and button work before it loads and if it fails
 - [ ] The 3D part runs smoothly, does not block scrolling or the main button, and shows its still picture with reduced motion and without WebGL
 - [ ] Every page passes the screen check in section 6, has one clear next step and only real facts and pictures we may use
 - [ ] Every language: no missing translation, nothing cut off, an order with Arabic digits in the phone number works
