@@ -80,7 +80,7 @@ test('edit moves to the form, and cancel leaves it', async () => {
 });
 
 test('a placed order is confirmed and the form is emptied', async () => {
-  serve({
+  const sent = serve({
     'GET items?page=1&limit=100': { items: [item(1, 'Lamp')], hasMore: false },
     'POST orders': { id: 7 },
   });
@@ -89,9 +89,18 @@ test('a placed order is confirmed and the form is emptied', async () => {
   fireEvent.focus(select);
   await screen.findByRole('option', { name: 'Lamp' });
   fireEvent.change(select, { target: { value: '1' } });
+  for (const [name, value] of [
+    ['Your name', 'Anna'],
+    ['Phone number', '+961 70 000 000'],
+    ['Delivery address', 'Main street 1'],
+  ])
+    fireEvent.change(screen.getByRole('textbox', { name }), { target: { value } });
   fireEvent.click(screen.getByRole('button', { name: 'Place order' }));
   expect(await screen.findByText('Order #7 placed.')).toBeTruthy();
   expect(select.value).toBe('');
+  expect(changes(sent)[0]).toMatchObject({
+    body: { customerName: 'Anna', address: 'Main street 1', paymentMethod: 'CASH' },
+  });
 });
 
 test('changing users and orders asks first', async () => {
