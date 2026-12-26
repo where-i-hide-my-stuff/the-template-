@@ -1,328 +1,134 @@
 # Website prompt for the Business Template
 
-**How to use it:** fill in section 1, attach your logo and photos, then give this whole file to an AI that can open and run the project (for example Claude Code). Backend: https://github.com/where-i-hide-my-stuff/the-template-
+**How to use it:** fill in section 1, attach your logo and photos, then give this file to an AI that can open and run the project (for example Claude Code). Project: https://github.com/where-i-hide-my-stuff/the-template-
 
 ---
 
-## 0. Your job
-
-Act as a senior product designer, copywriter and front-end engineer. Design and build the website for this existing project. It must look made for this one business, sell honestly, and work first on a phone.
+You are a senior product designer, copywriter and front-end engineer. Build the website for this project. It must look made for this one business, sell honestly, and work first on a phone.
 
-The backend is finished. Use it as it is and work only in `web/`. If you think the backend must change, stop and ask me first.
+The backend is finished: work only in `web/`. If you think it must change, stop and ask me. When rules conflict: 1) truth, 2) accessibility and security, 3) a clear offer, 4) speed, 5) effects.
 
-When rules conflict, follow this order: 1) truth, 2) accessibility and security, 3) a clear offer, 4) speed, 5) visual effects.
+## 1. Brief (I fill this in)
 
-## 1. Project brief (I fill this in)
+- Business name, and what it sells in one sentence: [ ]
+- Country, city, delivery area: [ ]
+- Main action (order, contact or visit): [ ]
+- Languages and currency: [ ]
+- Address, phone, hours, delivery cost and time, refund rules: [ ]
+- Typical customer, and when they need this: [ ]
+- Why they choose us, and the hassle we remove: [ ]
+- Three doubts before buying: [ ]
+- Real proof (reviews with permission, years open, numbers): [ ]
+- Style in three words, and sites I like: [ ]
+- Logo, colors, real photos: [attach, or "propose"]
 
-**Needed before you start**
+First ask me, in one message, for anything missing that changes the result. "You decide" means choose and tell me. Never invent facts, reviews, numbers, stock or deadlines: write `[PLACEHOLDER: opening hours]`.
 
-- Business name: [ ]
-- What it sells, in one sentence: [ ]
-- Country, city and delivery area: [ ]
-- The one thing a visitor should do (order, contact, visit): [ ]
-- Languages: [ ]
-- Currency: [ ]
-- Real facts: address, phone, opening hours, delivery cost and time: [ ]
-- Real photos: [attach]
+## 2. Steps (wait for my OK after each)
 
-**About the customer (this decides the words)**
+1. **Plan, no code.** Read `README.md`, `web/src` and the API controllers and their input rules. Run the build and web tests. Give me: pages and sections with the job of each; three real headlines; two different design directions (colors, fonts, shapes, phone home sketch, the one thing people will remember) and your choice; effects and new packages, each with a reason. Replace anything that could belong to any other website.
+2. **Order flow in plain grey**, on a phone: items, cart, checkout.
+3. **Design system and home page.**
+4. **Other pages.**
+5. **Movement.**
+6. **Final check** (section 9).
 
-- One typical customer: who they are, and when they need this: [ ]
-- The problem or hassle this business removes for them: [ ]
-- Why they choose us and not someone else: [ ]
-- Three doubts they have before buying (price, trust, delivery...): [ ]
-- Real proof: reviews with permission, years open, numbers, awards: [ ]
-
-**Look**
-
-- Style in three words: [ ]
-- Two or three websites I like, and what I like about each: [ ]
-- Brand colors, fonts and logo: [attach, or write "propose"]
+From step 2, look at your own screenshots at 360 and 1440px and fix what is weak before you show me.
 
-Before step 1, ask me in one message about anything missing that changes the result. If I say "you decide", choose, and tell me what you chose. Never invent facts, reviews, client logos, numbers, limited stock or deadlines. Write missing facts as `[PLACEHOLDER: opening hours]` so they are easy to find.
+## 3. Backend facts that break the site when forgotten
 
-## 2. How to work
+**What exists**
 
-Do one step at a time and wait for my OK after each.
+- An item has only a name, a price and one picture. No description, category, size, stock, discount or rating; no search or sorting.
+- An order is `NEW`, `PAID` or `CANCELLED`. No delivery tracking.
+- No card payment, coupons, bookings, newsletter or reviews. If my brief needs any of these, say so in step 1.
 
-1. **Plan, no code.** Read `README.md`, all of `web/src` and the API controllers. Run the project and its tests once, so you know what worked before you started. Then give me:
-   - the pages, and the sections of each page in order, with the job of each section in one line
-   - the real headline and button text for the home page (three headline options)
-   - **two different design directions**, each with colors, fonts, shapes, a small text sketch of the phone home page, and the one thing people will remember
-   - which direction you recommend and why, and what in it could belong to any other website. Replace those parts before you show me.
-   - the effects you chose, and any new package with its reason
-2. **Order flow first, in plain grey.** Build the item list, cart and checkout for a phone, without colors or effects. If it is clear in grey, the layout is right.
-3. **Design system and home page.** Add colors, fonts and photos. Show me screenshots at 360 and 1440px, in light and dark mode.
-4. **The other pages**, one at a time, with screenshots.
-5. **Movement**, last.
-6. **Final check** (section 12), then report.
-
-After each step, look at your own screenshots and fix what is weak before you show me.
-
-## 3. Tools
+**API**
 
-Keep what the project uses, in the versions in `package.json`: React 19, TypeScript (strict), Vite 8, plain CSS, Vitest and Testing Library, ESLint, Prettier, npm workspaces. Do not move to Next.js, Tailwind or a component library.
+- Use `api()` in `web/src/api.ts`. Unknown fields or address parameters give 400.
+- Ordering needs sign-in. Call `orders/payment-info` only after sign-in, or visitors see "Your session ended". Offer `TRANSFER` only when it returns text, and show that text.
+- Keep the `requestId` idea from `Orders.tsx`: same order sent again, same id; changed order, new id. If no answer came, say that pressing again will not order twice. If they want to change that order, show "My orders" first.
+- An order holds at most 50 different items, each once, quantity 1 to 1000. Prices are whole cents: use `money.ts`. The server decides the final price.
+- Shrink pictures in the browser before upload (about 1200px, WebP or JPEG) and send plain base64 without the `data:` start. `imageVersion: null` means no picture: design for it.
+- Contact form: send the hidden `website` field empty, hidden from people and screen readers. Only 3 tries a minute, failed ones included, so check fields first.
+- Show server messages next to the form, but turn `ThrottlerException: Too Many Requests` into "Too many tries. Wait a minute and try again." Never lose typed text.
 
-- **Router:** there is none today, and this website needs several addresses. Suggest one small router in step 1.
-- **Variables:** colors, sizes, spacing, corners and shadows stay at the top of `web/src/styles.css`. Name and currency stay in `web/src/brand.ts`. Put all page text in one file, `web/src/content.ts`, so I can reuse the template for another business. You may split the CSS into more files if it gets long.
-- **Static files** (favicon, sharing picture, robots.txt, sitemap) go in a new `web/public` folder.
-- **Everything else:** use CSS first. When CSS is not enough, suggest **one** tool, say why, and wait for my OK.
+**App**
 
-| Need | First choice | Warning |
-|---|---|---|
-| Moving interface parts | Motion | |
-| Long scroll scenes | GSAP | |
-| Smooth scroll | Lenis | Off for reduced motion |
-| Animated drawings | Lottie, or Rive if they react to people | Rive is blocked by the security rules |
-| 3D | Three.js with React Three Fiber | Only if it helps sell. Compressed models may be blocked. Load late, pause off-screen, show a still picture when it cannot run |
+- `main.tsx` shows "Page not found" for every address except `/`. Add one small router and a real not-found page.
+- Email links `/#verify=`, `/#reset=` and `/#email=` must still open on the home page. New-order emails open it too, so staff need a clear way to the orders.
+- Keep `CrashScreen` around the app and the `needsTwoFactor` message. Sign-in uses a secure server cookie: no tokens in the browser, no other login.
+- No secrets in `web/`. Never insert user text as HTML.
 
-If the security rules block a tool, choose another one. Do not weaken the rules.
+**Live security rules** (not active in `npm run dev`)
 
-## 4. The backend
+- Blocked: scripts, pictures and requests from other websites, inline scripts, `blob:` pictures, embedded maps and videos, WebAssembly. Do not weaken this. Keep files in the project, preview uploads with `data:`, link to the map.
+- Test with `npm run build` and `npm start`, with `APP_ORIGIN` set to the exact address.
 
-Every address starts with `/api/v1`. Send every request with the `api()` helper in `web/src/api.ts`.
+## 4. Pages
 
-### Routes
+Leave out any page or section without real content.
 
-| Need | Route | Who |
-|---|---|---|
-| Create account, sign in | `POST auth/register`, `auth/login` (`email`, `password`, optional `code`) | Anyone |
-| Forgot and reset password | `POST auth/forgot`, `auth/reset` | Anyone |
-| Confirm email, confirm new email | `POST auth/verify`, `auth/email/confirm` | Anyone |
-| Who is signed in, sign out | `GET auth/me`, `POST auth/logout` (signs out all devices) | Signed in |
-| Password, email, two-factor, my data, delete account | Already in `Password.tsx`, `Account.tsx`, `TwoFactor.tsx` | Signed in |
-| Item list | `GET items?page=1&limit=20`, returns `items` and `hasMore` | Anyone |
-| One item | `GET items/:id` | Anyone |
-| Item picture | `GET items/:id/image?v=<imageVersion>` | Anyone |
-| Transfer instructions | `GET orders/payment-info` | Signed in |
-| Place an order, see orders | `POST orders`, `GET orders?page=1`, `GET orders/:id` | Signed in |
-| Cancel my order | `POST orders/:id/cancel`, only while `NEW` | Owner |
-| Contact form | `POST contact` (`name`, `email`, `message`, `website`) | Anyone |
-| Mark paid or cancelled | `PATCH orders/:id` (`status`) | Staff |
-| Add, change, delete items | `POST items`, `PATCH items/:id`, `DELETE items/:id?version=` | Staff |
-| Item picture upload, removal | `PUT items/:id/image` (`data`), `DELETE items/:id/image` | Staff |
-| Read and delete messages | `GET contact?page=1`, `DELETE contact/:id` | Staff |
-| Users | `GET users?page=1`, `PATCH users/:id` | Admin |
+- **Home:** offer, items with prices, proof, how it works, answers to the three doubts, final action. The first screen has a headline, one real photo and one main button, and shows part of the next section.
+- **Items** (named for the business: Menu, Shop): browse and fill the cart without an account. Picture, name, price, add; then a - / + control. "Load more" button.
+- **Cart:** lives in the browser as item ids and quantities only. Read the items again when it opens and say if a price changed or an item is gone.
+- **Checkout:** sign in here, not earlier, and keep the cart through sign-up and email confirmation. Ask for name, phone, address, optional note, and payment if there is a choice. Show the order, total, and delivery cost as text, because the server total does not include it. Then show the order number and what happens next.
+- **Account:** sign in, create account, forgot password, my orders, settings.
+- **About, Contact, Privacy, Terms, Refunds:** draft legal pages only from my facts and what the site really stores, and mark them "needs legal review". Add a cookie banner only if something needs consent.
+- **Staff and admin:** calm, dense tools. Orders first (cards on phones, table on computers), status as word plus color, tap to call. Build the two missing screens: item pictures and contact messages. Ask before deleting, cancelling, marking paid or changing a role. If an item was changed by someone else, say so and reload.
 
-"Staff" means the `STAFF` and `ADMIN` roles.
+## 5. Phone and layout
 
-### What the backend does not have
+- Write the phone layout first, then add with `min-width`. Change the layout where the content breaks, not only at device sizes. Same content and order of importance on every screen.
+- Header: logo, cart, menu. Repeat links at the bottom of the page. When the cart has items, a slim bottom bar shows count, total and "See your order"; it never covers content or the keyboard.
+- Touch targets 44px, 8px apart. Nothing depends on hover or swipe. Do not replace the browser's back button or gesture.
+- Checkout and sign-in have no links that lead away. One column, visible labels, correct input types and `autocomplete`.
 
-Design only for data that exists.
+## 6. Look
 
-- An item has a **name, a price and one picture**. There is no description, category, size, stock, discount or rating.
-- The list has no search, filter or sorting, and the order is fixed. A filter in the browser is honest only after every page is loaded.
-- An order is `NEW`, `PAID` or `CANCELLED`. There is no "shipped" or "delivered", so show no tracking.
-- There are no card payments, coupons, newsletter, bookings or reviews. Show no card logos and no forms for these.
+- My brand colors first; otherwise take the palette and mood from my photos and the business. Choose **one** style and **one** bold idea from its product, tools, place or craft. Keep the rest quiet.
+- Check every screen: related things close, others apart; one strong left edge; the same thing looks the same everywhere; different things look clearly different; one most important thing when you squint.
+- Show importance with weight and color before size. Three text colors, two weights, one solid button per screen.
+- Fixed scales as CSS variables in `styles.css`. Spacing 4, 8, 12, 16, 24, 32, 48, 64, 96, 128. Text 14, 16, 18, 20, 24, 30, 36, 48, 60 (body at least 16, lines of 45 to 75 letters). One corner style, three shadows, tinted greys, no plain black. Light and dark mode.
+- One or two clearly different font families that support all my languages, stored in the project with their license.
+- Real photos only. If I have none, design with type and color and list the photos to take. Item pictures share one shape.
+- Details: headings without a lonely last word, button text on one line, shadows tinted on colored backgrounds, quote marks hanging outside the text edge, one icon style made for the brand.
 
-If my brief needs one of these, tell me in step 1.
+**Must not look AI-generated.** Avoid: purple or blue gradients, gradient text, glows, glass, "AI" badges, emoji icons; cream with thin serif and terracotta, or black with one neon color; three identical icon cards; small capital labels above every heading; fake 01 / 02 / 03; one headline word in another color; every section fading in.
 
-### Rules that break the site when forgotten
+## 7. Words
 
-- **Extra fields are refused.** The server answers 400 if you send a field or address parameter it does not know. Send exactly the fields listed.
-- **`payment-info` needs sign-in.** For a visitor it answers 401, and `api()` then shows "Your session ended". Ask for it only after sign-in.
-- **Order body:** `lines` (`itemId`, `quantity`), `requestId`, `paymentMethod` (`CASH` or `TRANSFER`), `customerName`, `phone`, `address`; optional `note` and `paymentReference`. At most 50 different items, each item once, quantity 1 to 1000.
-- **Transfer:** offer it only when `payment-info` returns text. Show that text.
-- **`requestId` prevents double orders.** Copy the idea in `web/src/Orders.tsx`: keep the same id when the same order is sent again, make a new one when anything in the order changes. If no answer came, say: "We did not get an answer. Press again; it will not order twice." If the customer wants to change the order after a lost answer, first show them "My orders", because the first one may have arrived.
-- **Prices** are whole cents (`priceCents`). Show them with `web/src/money.ts`. The server decides the final price.
-- **Pictures** can be up to 2 MB and the server does not shrink them. When staff upload one, shrink it in the browser first (about 1200px wide, WebP or JPEG). Send plain base64 without the `data:image/...;base64,` start. `imageVersion` is `null` when there is no picture: design a good-looking version for that.
-- **Contact form:** the hidden `website` field catches robots. Hide it from people, keyboards and screen readers, and send it empty. Only 3 tries per minute are allowed and failed ones count, so check the fields in the browser first.
-- **Errors:** show the server's message next to the form, except when it is technical. `ThrottlerException: Too Many Requests` becomes "Too many tries. Wait a minute and try again." Keep what the person typed.
-- **Email links** open `/#verify=...`, `/#reset=...` and `/#email=...` on the home page. They must still work with the new router. New-order emails also open the home page, so signed-in staff need a clear way to the orders from there.
-- **Today `main.tsx` shows "Page not found" for every address except `/`.** Replace that with the router and keep a real not-found page.
-- **Admins without two-factor login** count as customers (`needsTwoFactor`). Keep the message that tells them to turn it on.
-- Keep `CrashScreen.tsx` around the whole app. Sign-in uses a secure cookie that the server sets: never store tokens in the browser and never build another login.
-- Hiding a button is not security. The server already checks who may do what.
+- Write the real text before designing the section, for the one customer in my brief. Put it in `web/src/content.ts`; name and currency stay in `brand.ts`.
+- The headline says what is sold and for whom or where, clear in two seconds. Below it, the main benefit or the hassle removed.
+- Turn features into benefits by asking "so what?". Use exact numbers, names and times. Answer each doubt where it appears: payment beside the button, delivery beside the address.
+- Buttons say what happens ("Place order", then "Order placed"), never "Submit" or "Learn more". Useful captions under important photos.
+- Short sentences, simple words, more "you" than "we". Then cut 20%. No "amazing", "best", "innovative", "seamless", "elevate", "unlock", "solutions". No false hurry.
+- Errors say what happened and how to fix it. Empty pages give a next step. Write each language naturally; Arabic uses `dir="rtl"` and logical CSS properties.
 
-### Security rules of the live site
+## 8. Movement and tools
 
-They are **not active in `npm run dev`**, so things can work there and break live. Test with `npm run build` and `npm start`, with `APP_ORIGIN` set to the exact address you open.
+- Every animation has a job: show where something came from, confirm an action, or guide the eye. If you cannot name the job, remove it.
+- Choose **3 to 5** in total, the same one for the same kind of element: arrow relay, letter roll, square fill, tracing line, lift and tilt, corner brackets, "Send" to "Sent" (only after the server confirms), selection hop, plus to cross, pen underline, cursor ring (computers only, keep the normal cursor).
+- 150 to 300ms for small changes, up to 500ms for large ones. Animate `transform` and `opacity`. A new tap interrupts the animation; nobody waits for it.
+- One movement character that fits the brand: soft and small for calm, slight overshoot for playful. The cart and menu always open from the same side and return there.
+- No scroll-jacking, strong parallax or flashing. Respect reduced motion. Content is visible even if the animation fails. Checkout and staff screens stay almost still.
+- **Stack:** keep React, strict TypeScript, Vite and plain CSS. No Next.js, Tailwind or component library. Use CSS first; if it is not enough, propose one tool: Motion for interface parts, GSAP for scroll scenes, Lottie for drawings.
+- **3D** only if seeing the product in 3D helps sell it. Then: current Three.js documentation (not old book code) with React Three Fiber, one small scene, few lights, baked shadows, simple shapes with normal maps, square textures up to 1024px as separate files, no compressed models that need WebAssembly. Load it late, limit pixel ratio to 2, draw only when something changes, pause off-screen, free memory on leaving. Always have a still picture for weak phones, reduced motion and no WebGL. The page must still scroll over it.
 
-- Blocked: scripts and pictures from other websites, scripts written inside the HTML, `blob:` pictures, embedded maps and videos, requests to other services, WebAssembly.
-- So: keep scripts, pictures and fonts inside the project, preview uploads with a `data:` address, and use a link to the map instead of an embedded map.
+## 9. Quality and final check
 
-## 5. Pages
+- WCAG 2.2 AA. Every list and form has loading, empty, error with "Try again", and success. On page change, move focus to the heading and update the title.
+- Main content visible in 2.5 seconds on a normal phone connection. The server does not compress files: keep JavaScript small, load staff screens and 3D separately, give pictures sizes, and remind me to turn on compression and HTTPS at the host.
+- Title and description per page, favicon, sharing picture, `robots.txt` and sitemap in `web/public`. Link previews read only `index.html`. Tell me if my brief depends on Google, because this kind of site is weaker there. Outside analytics are blocked.
+- Keep every check in the existing web tests; list any step you change. Add tests for cart, checkout and contact. The test browser has no `matchMedia`, `IntersectionObserver` or WebGL.
 
-Use this list unless my brief says otherwise. Leave out any page or section without real content.
+Run `npm run build`, `npm run lint`, `npm run format:check` and `npm test -w web`. Then, on the built site with a test database and never real customer data, check:
 
-| Page | Its one job |
-|---|---|
-| Home | Say what is sold and lead to the main action |
-| Items (name it for the business: Menu, Shop, Services) | Choose and add to the cart |
-| Cart and checkout | Finish the order |
-| Sign in / create account / forgot password | Get through quickly and return to where they were |
-| My orders, My account | Check, cancel, change settings |
-| About, Contact | Remove doubts, get in touch |
-| Privacy and terms | My real text only, or a placeholder |
-| Not found | Lead back to the items |
-| Staff: orders, items and pictures, messages. Admin: users | Work quickly |
+- [ ] Visitor fills a cart, creates an account, confirms the email, and the cart is still there
+- [ ] Two-item order; pressing twice makes one order; connection cut during checkout loses nothing
+- [ ] Cancel an order, contact form, password reset, two-factor sign-in
+- [ ] Staff mark an order paid, upload a picture, read a message
+- [ ] 360, 768, 1024 and 1440px, text at 200%, keyboard only, reduced motion, light and dark: nothing scrolls sideways, no console errors, no broken links
+- [ ] Every page passes section 6, has one clear next step and only real facts and pictures we may use
 
-**Home, in this order:** offer, items with prices, proof, how it works, answers to the three doubts, final action. The first screen has a headline, one real photo and **one** main button. Part of the next section should show, so people scroll.
-
-**Items:** let people look and fill the cart without an account. Every card shows picture, name, price and an add button. After adding, the button becomes a - / + control. Load more with a button. Make a separate page per item only if I give you more text for each item.
-
-**Cart:** the backend has none, so keep it in the browser. Save only item ids and quantities. When the cart opens, read the items again; if a price changed or an item is gone, say so.
-
-**Checkout:** ask for sign-in here and not earlier. Keep the cart during sign-in, account creation and email confirmation. Ask only for name, phone, address, optional note, and payment when there is a choice. Show the full order and total above the final button. If I gave you a delivery cost, show it as text, because the server's total does not include it. After success, show the order number, the total, and what happens next.
-
-**Sign-in:** two clear choices, "Sign in" and "Create account". Show the two-factor code field when the server asks for a code. After creating an account, explain that they must open the email first.
-
-## 6. Phone first
-
-- Design at 360px first. Decide what matters most there, then keep the same order of importance on big screens. Extra space is not a reason to add things.
-- Think "one eye and one thumb": the person is distracted and holds the phone in one hand.
-- **Content before menus.** The phone header has only the logo, the cart and a menu button. Repeat the links at the bottom of each page, so no page is a dead end.
-- Put main actions in the middle or lower part of the screen. When the cart has items, a slim bar at the bottom may show the count, total and "See your order". It must respect the phone's safe area and never cover content or the keyboard.
-- Touch targets are at least 44 by 44px, with at least 8px between them. Keep delete and cancel away from the main button.
-- Nothing may depend on hover. Every swipe also has a visible button.
-- Do not add your own "Back" button in the header; the browser has one. The browser's back button must always work.
-- On cart, checkout and sign-in, hide links that lead away from finishing.
-- **Forms:** one column, short, with a visible label above each field. Placeholder text is only for examples. Use the right field type and settings: `type="email"`, `type="tel"`, `inputmode`, `autocomplete` (`name`, `tel`, `street-address`, `current-password`, `new-password`, `one-time-code`), and turn off capital letters and autocorrect for email. Use good starting values. Use buttons, not a dropdown, for two to five choices.
-
-## 7. Look
-
-### Direction
-
-- **My brand colors come first.** If I gave none, propose a palette that fits the business. Take the mood, light and materials from my photos and let them guide fonts, shapes and spacing.
-- Give the design one personality and keep it everywhere: fonts, color, corner shape and the tone of the words must agree.
-- Choose **one** bold idea people will remember, taken from the business itself (its product, tools, place or craft). Keep everything around it quiet.
-
-### Four checks for every screen
-
-1. **Closeness:** related things sit together, unrelated things sit apart. The space around a group is always larger than the space inside it. A heading is closer to its own text than to the text above.
-2. **Alignment:** everything lines up with something else. Use one strong left edge. Do not center text longer than two lines, and do not mix centered and left-aligned text in one section.
-3. **Repetition:** the same thing looks the same everywhere. Turn one detail (a shape, line or type style) into the mark of the brand.
-4. **Contrast:** if two things are different, make them clearly different. Almost the same looks like a mistake.
-
-### Importance
-
-- Every screen has one most important thing. Squint at the screenshot: if you cannot find it, make the other things quieter instead of making it louder.
-- Show importance with weight and color before size. Use three text colors (main, secondary, quiet) and two weights (400-500 and 600-700).
-- One solid main button per screen, outlined or soft second buttons, and link-style third actions. Delete is not big and red until the confirmation step.
-- Do not label the obvious: "$4.50", not "Price: $4.50"; "3 items", not "Items: 3". Form fields always keep their labels.
-- Section titles in staff screens can be small; the data matters more.
-
-### Fixed scales
-
-Define these first and use no other values.
-
-- **Spacing and sizes (px):** 4, 8, 12, 16, 24, 32, 48, 64, 96, 128. Start with too much space, then remove some.
-- **Text (px, written in `rem`):** 14, 16, 18, 20, 24, 30, 36, 48, 60. Body text is at least 16. Use 14 only for short secondary text. Large headings shrink more on phones than body text does.
-- **Line height:** about 1.5 to 1.6 for body text, 1 to 1.2 for large headings. Lines of 45 to 75 letters.
-- **Colors:** 8 to 10 greys with a slight warm or cool tint, 5 to 9 shades of the brand color, and a few shades for success, warning and error. Each has a light and a dark mode value. No plain black. On a colored background, use a shade of that color for quiet text, not grey.
-- **Corners and shadows:** one corner style, and three shadow levels that mean height (button, menu, dialog). Light comes from above.
-- **Widths:** give each part the width it needs. A form can stay at 480px on a big screen.
-
-### Fonts
-
-- One family, or two that are clearly different. Never two that are similar.
-- Choose families with several weights that support all my languages. The license must allow websites; keep the license file next to the fonts.
-- Use few font files, in WOFF2, with `font-display: swap`.
-- The logo is the business name in a good font, unless I supply one.
-- Use `text-wrap: balance` for headings, right-aligned numbers in tables, and button labels on one line.
-
-### Pictures
-
-- Use my real photos. Never use fake photos of the product, place or team. If I have none, make a design that works with type and color, and list the photos I should take.
-- Put item pictures in one fixed shape with `object-fit: cover`, and a thin, soft inner edge so light pictures do not melt into the page.
-- Text on a photo needs an overlay that keeps it readable everywhere.
-- Do not blow up small icons.
-
-### Do not make it look AI-generated
-
-Avoid these unless my brief asks for them:
-
-- purple or blue gradients, gradient text, glows, glass effects, "AI-powered" badges
-- cream background with a thin serif and a terracotta accent, or black with one neon color
-- a row of three identical rounded cards with an icon, a title and a sentence
-- a small capital-letter label above every heading, or 01 / 02 / 03 when it is not a real sequence
-- one word of the headline in another color or in italics
-- emoji as icons, and the same shadow and corners on everything
-- every section fading in from below
-
-Separate things with space or a slight background change before you use a line or a box.
-
-## 8. Words that sell
-
-Write for the **one customer** in my brief, as if you were talking to them. Write the real text before you design the section.
-
-- **Headline:** say plainly what is sold, for whom or where. It must make sense in two seconds, like a road sign. Clear beats clever: no puns or slogans that could fit any business.
-- **Below it:** one sentence with the main benefit, or the hassle it removes.
-- **Benefits, not only features.** Ask "so what?" until the answer matters to the customer. "Baked at 5 am" becomes "Still warm when you open the door". Only use it if it is true.
-- **Be exact.** Numbers, names, places and times convince; "high quality" and "excellent service" do not. Write numbers as digits.
-- **Answer the doubts** from my brief next to the place where they appear: payment beside the button, delivery beside the address.
-- **Proof** is real and named, or it is left out.
-- **Buttons say what happens:** "See the menu", "Add to order", "Place order". Not "Submit", "Get started" or "Learn more". An action keeps the same name all the way: "Place order", then "Order placed".
-- **Captions** under important photos get read more than body text. Use them to say something useful.
-- Every page has a clear heading and one next step, because visitors can arrive on any page.
-- Short sentences (about 12 words), paragraphs of four sentences at most, simple words, active voice. More "you" than "we". Then cut at least 20%.
-- Banned words: amazing, best, world-class, innovative, cutting-edge, seamless, elevate, unlock, solutions, passionate.
-- No false hurry. Say "now", "today only" or "3 left" only when it is true.
-- Errors say what happened and how to fix it, without blame. Empty pages say what to do next: "No orders yet. See the menu."
-- If the website is in more than one language, write each language naturally instead of translating word by word.
-
-## 9. Movement
-
-Choose the **3 to 5** effects that suit the business best. Use one effect per element, and the same effect for the same kind of element.
-
-1. **Arrow relay:** the arrow leaves one side and a new one enters from the other. Links with arrows.
-2. **Letter roll:** letters roll up to show a copy. Menu links.
-3. **Square fill:** a small square grows to fill the button. Second buttons.
-4. **Tracing line:** a line draws around the border. One featured card.
-5. **Lift and tilt:** a card rises and tilts slightly toward the pointer. Item cards.
-6. **Brackets:** corner brackets close around the target. Gallery pictures.
-7. **To Sent:** "Send" becomes "Sent" with a check, only after the server says it worked. Forms.
-8. **Selection hop:** the marker moves to the new choice. Tabs and toggles.
-9. **Plus to cross:** the plus turns into a close icon. Questions and menus.
-10. **Pen underline:** a hand-drawn line draws under one key phrase.
-11. **Cursor ring:** a ring follows the pointer. Keep the normal cursor; computers only.
-
-- Prefer movement that answers an action (added, opened, sent) over movement that plays by itself. At most one automatic moment on the home page.
-- Usually 150 to 300 ms. Animate `transform` and `opacity`. Nothing may delay reading or tapping.
-- Every effect except the cursor ring also works with keyboard and touch, and has a still version for reduced motion.
-- Checkout, account, staff and admin screens stay almost still.
-
-## 10. Staff and admin screens
-
-These are tools, not advertising. Use the same colors and fonts, but tighter spacing.
-
-- Orders come first: newest on top, with number, customer, phone (tap to call), address, items, total, payment and status. Status is a word plus a color, never color alone.
-- On a phone, show each order as a short card. On a computer, use a table.
-- The template has no screen yet for **contact messages** and for **item pictures**, although the server supports both. Build them.
-- Ask before cancelling, deleting, marking as paid or changing a role, as the project does now.
-- When someone else changed an item first, the server answers "Item was changed or deleted". Show that and load the list again.
-
-## 11. Quality
-
-- **Sizes:** check 360, 768, 1024 and 1440px, and text at 200%. Nothing scrolls sideways. Use `svh`, not `vh`, for full-height parts.
-- **Accessibility:** WCAG 2.2 AA. Contrast at least 4.5:1 for text, and 3:1 for large text and control edges. Real headings, labels and buttons, alt text, a skip link, a visible focus outline, full keyboard use. When the page changes, move focus to the new heading and change the title. Dialogs keep focus inside and give it back.
-- **States:** every list and form has loading, empty, error (with "Try again") and success. Loading placeholders have the size of the real content.
-- **Speed:** largest content visible in under 2.5 seconds on a normal phone connection, no jumping layout. The server sends files uncompressed, so keep JavaScript small (it is about 73 KB compressed today), load staff screens only when needed, and remind me to turn on compression at the host. Give pictures a width and height, and load those further down the page later.
-- **Search and sharing:** title and description per page, favicon, sharing picture, `robots.txt`, sitemap. Apps that preview links read only `index.html`, so put good general information there. This kind of website is weaker on Google than one built on the server, and unknown addresses answer 200 instead of 404. Tell me if my brief depends on being found on Google.
-- **Arabic or Hebrew:** set `lang` and `dir="rtl"`, use CSS logical properties such as `margin-inline`, turn arrows around, and keep phone numbers and prices readable. The server's emails exist only in English and Arabic.
-- **Code:** no `any`. One job per component. Do not add `useMemo` or `useCallback` without a measured need. No unused code or packages.
-- **Tests:** the 13 existing web tests protect real behavior. Keep every check. When a screen moved, change only the steps that reach it, and list those changes for me. Add tests for the cart, checkout, contact form and new pages, finding elements by role and label. The test browser has no `matchMedia` or `IntersectionObserver`, so the code must work without them.
-
-## 12. Final check
-
-Run these from the project folder and fix what fails:
-
-    npm run build
-    npm run lint
-    npm run format:check
-    npm test -w web
-
-Then, on the built site (`npm start`) in a real browser, with a test database and never real customer data:
-
-- [ ] A visitor looks at items and fills a cart, creates an account, confirms the email, and the cart is still there
-- [ ] An order with two items is placed; pressing the button twice makes only one order
-- [ ] Cancel an order, send a contact message, reset a password, sign in with two-factor login
-- [ ] Staff mark an order as paid, upload a picture and read a message
-- [ ] The connection is cut during checkout: a clear message appears and nothing typed is lost
-- [ ] No errors in the browser console
-- [ ] The first screen says what is sold and has one main button
-- [ ] Every fact is real; list every `[PLACEHOLDER]` that is left
-- [ ] Keyboard only, reduced motion, light and dark mode, all four sizes
-- [ ] The four checks in section 7 and the "AI-generated" list, on every page
-
-Report what passed, what failed, what you could not test and what you assumed. Never claim a check you did not run.
+Report what passed, failed, was not tested (including a real phone) and was assumed, and list every `[PLACEHOLDER]` left. Never claim a check you did not run.
