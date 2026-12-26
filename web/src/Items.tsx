@@ -1,56 +1,75 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { api } from './api';
+import { brand } from './brand';
+import { money } from './money';
 import { useBusy } from './useBusy';
+import { usePages } from './usePages';
 
 type Item = { id: number; name: string; priceCents: number; version: number };
 
 export function Items({ canEdit }: { canEdit: boolean }) {
-  const [items, setItems] = useState<Item[]>([]);
   const [editing, setEditing] = useState<Item | null>(null);
   const [error, setError] = useState('');
   const [busy, once] = useBusy();
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
+  const { items, hasMore, page, setPage, reload } = usePages<Item>('items', setError);
+  const nameField = useRef<HTMLInputElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
 
-  const load = () =>
-    api<{ items: Item[]; hasMore: boolean }>(`items?page=${page}`).then((data) => {
-      // The last item of a page was deleted: go back one page
-      if (!data.items.length && page > 1) return setPage(page - 1);
-      setItems(data.items);
-      setHasMore(data.hasMore);
-    });
-  const run = (work: Promise<unknown>) => {
-    setError('');
-    return work.then(load).catch((e: Error) => {
-      setError(e.message);
-      if (e.message.startsWith('Item was changed')) {
-        setEditing(null);
-        load().catch(() => {});
-      }
-    });
-  };
-
+  // The form is below the list, often off the screen: go there
   useEffect(() => {
-    run(Promise.resolve());
-    // Runs on first show and when the page changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+    if (editing) nameField.current?.focus();
+  }, [editing]);
+
+  function edit(item: Item, button: HTMLButtonElement) {
+    editButton.current = button;
+    // A copy, so pressing Edit twice goes to the form again
+    setEditing({ ...item });
+  }
+
+  function stopEditing() {
+    setEditing(null);
+    // Back to where the person was in the list
+    editButton.current?.focus();
+  }
+
+  async function run(work: () => Promise<unknown>) {
+    setError('');
+    try {
+      await work();
+      reload();
+    } catch (e) {
+      const { message } = e as Error;
+      setError(message);
+      if (message.startsWith('Item was changed')) {
+        setEditing(null);
+        reload();
+      }
+    }
+  }
 
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const fields = new FormData(form);
     const item = { name: String(fields.get('name')), priceCents: Math.round(Number(fields.get('price')) * 100) };
-    once(() => {
-      const request = editing
-        ? api(`items/${editing.id}`, 'PATCH', { ...item, version: editing.version })
-        : api('items', 'POST', item);
-      return run(
-        request.then(() => {
+    once(() =>
+      run(async () => {
+        if (editing) {
+          await api(`items/${editing.id}`, 'PATCH', { ...item, version: editing.version });
+          stopEditing();
+        } else {
+          await api('items', 'POST', item);
           form.reset();
-          setEditing(null);
-        }),
-      );
+        }
+      }),
+    );
+  }
+
+  function remove(item: Item) {
+    if (!confirm(`Delete ${item.name}?`)) return;
+    run(async () => {
+      await api(`items/${item.id}?version=${item.version}`, 'DELETE');
+      if (editing?.id === item.id) setEditing(null);
     });
   }
 
@@ -60,16 +79,14 @@ export function Items({ canEdit }: { canEdit: boolean }) {
       <ul>
         {items.map((item) => (
           <li key={item.id}>
-            {item.name}: {(item.priceCents / 100).toFixed(2)}
+            {item.name}: {money(item.priceCents)}
             {canEdit && (
               <>
                 {' '}
-                <button onClick={() => setEditing(item)}>Edit</button>
-                <button
-                  onClick={() =>
-                    confirm(`Delete ${item.name}?`) && run(api(`items/${item.id}?version=${item.version}`, 'DELETE'))
-                  }
-                >
+                <button aria-label={`Edit ${item.name}`} onClick={(e) => edit(item, e.currentTarget)}>
+                  Edit
+                </button>
+                <button aria-label={`Delete ${item.name}`} onClick={() => remove(item)}>
                   Delete
                 </button>
               </>
@@ -80,28 +97,38 @@ export function Items({ canEdit }: { canEdit: boolean }) {
       {page > 1 && <button onClick={() => setPage(page - 1)}>Previous</button>}{' '}
       {hasMore && <button onClick={() => setPage(page + 1)}>Next</button>}
       {canEdit && (
-        <form key={editing?.id ?? 'new'} onSubmit={save}>
-          <input
-            name="name"
-            aria-label="Name"
-            placeholder="Name"
-            maxLength={100}
-            required
-            defaultValue={editing?.name}
-          />
-          <input
-            name="price"
-            type="number"
-            step="0.01"
-            onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
-            min="0"
-            aria-label="Price"
-            placeholder="Price"
-            required
-            defaultValue={editing ? editing.priceCents / 100 : ''}
-          />
-          <button disabled={busy}>{editing ? 'Save' : 'Add item'}</button>
-        </form>
+        <>
+          <h3>{editing ? `Edit ${editing.name}` : 'Add an item'}</h3>
+          <form key={editing?.id ?? 'new'} onSubmit={save}>
+            <input
+              ref={nameField}
+              name="name"
+              aria-label="Name"
+              placeholder="Name"
+              maxLength={100}
+              required
+              defaultValue={editing?.name}
+            />
+            <input
+              name="price"
+              type="number"
+              step="0.01"
+              onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
+              min="0"
+              max="10000000000"
+              aria-label={`Price (${brand.currency})`}
+              placeholder={`Price (${brand.currency})`}
+              required
+              defaultValue={editing ? editing.priceCents / 100 : ''}
+            />
+            <button disabled={busy}>{editing ? 'Save' : 'Add item'}</button>
+            {editing && (
+              <button type="button" onClick={stopEditing}>
+                Cancel
+              </button>
+            )}
+          </form>
+        </>
       )}
       {error && <p role="alert">{error}</p>}
     </section>

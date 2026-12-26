@@ -14,6 +14,7 @@ enum Role {
 
 model Item {
   orderLines OrderLine[]
+  image      ItemImage?
   id         Int      @id @default(autoincrement())
   name       String
   priceCents BigInt
@@ -73,6 +74,12 @@ model Order {
   totalCents BigInt
   // Sent by the client, so a repeated request cannot create a second order
   requestId  String?
+  paymentMethod    PaymentMethod @default(CASH)
+  paymentReference String?
+  customerName     String?
+  phone            String?
+  address          String?
+  note             String?
   createdAt  DateTime    @default(now())
   lines      OrderLine[]
 
@@ -114,4 +121,26 @@ model Email {
   createdAt DateTime @default(now())
 
   @@index([nextTryAt])
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+}
+
+// Kept in the database, so pictures are part of every backup and work on any host
+model ItemImage {
+  itemId    Int      @id
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  type      String
+  data      Bytes
+  updatedAt DateTime @updatedAt
+}
+
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String
+  message   String
+  createdAt DateTime @default(now())
 }

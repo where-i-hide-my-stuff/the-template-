@@ -1,7 +1,21 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
-import { Roles } from '../auth/auth.guard';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  Header,
+  Put,
+  StreamableFile,
+} from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { CurrentUser, Roles } from '../auth/auth.guard';
 import { Page } from '../common/page';
-import { IdParam, ItemEdit, ItemInput, ItemVersion } from './item.dto';
+import { IdParam, ImageInput, ItemEdit, ItemInput, ItemVersion } from './item.dto';
 import { ItemsService } from './items.service';
 
 // Routes and who may use them. Database code is in items.service.ts
@@ -35,5 +49,25 @@ export class ItemsController {
   @Roles('ADMIN', 'STAFF')
   remove(@Req() req: { user: { id: number } }, @Param() { id }: IdParam, @Query() { version }: ItemVersion) {
     return this.items.remove(req.user.id, id, version);
+  }
+
+  @Get(':id/image')
+  @Throttle({ default: { limit: 600, ttl: 60_000 } })
+  @Header('Cache-Control', 'private, max-age=86400')
+  async image(@Param() { id }: IdParam) {
+    const image = await this.items.image(id);
+    return new StreamableFile(image.data, { type: image.type });
+  }
+
+  @Put(':id/image')
+  @Roles('ADMIN', 'STAFF')
+  setImage(@Req() { user }: { user: CurrentUser }, @Param() { id }: IdParam, @Body() { data }: ImageInput) {
+    return this.items.setImage(user.id, id, data);
+  }
+
+  @Delete(':id/image')
+  @Roles('ADMIN', 'STAFF')
+  removeImage(@Req() { user }: { user: CurrentUser }, @Param() { id }: IdParam) {
+    return this.items.removeImage(user.id, id);
   }
 }

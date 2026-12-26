@@ -1,30 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api, User } from './api';
+import { usePages } from './usePages';
 
-type Row = User & { id: number; disabled: boolean };
+type Row = Pick<User, 'email' | 'role'> & { id: number; disabled: boolean };
 
 export function Users({ myEmail }: { myEmail: string }) {
-  const [users, setUsers] = useState<Row[]>([]);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
+  const { items: users, hasMore, page, setPage, reload } = usePages<Row>('users', setError);
 
-  const load = () =>
-    api<{ items: Row[]; hasMore: boolean }>(`users?page=${page}`).then((data) => {
-      setUsers(data.items);
-      setHasMore(data.hasMore);
-    });
-  const show = (e: Error) => setError(e.message);
-
-  useEffect(() => {
-    load().catch(show);
-    // Runs on first show and on page change only
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
-
-  function change(id: number, changes: Partial<Pick<Row, 'role' | 'disabled'>>) {
+  function change(user: Row, changes: Partial<Pick<Row, 'role' | 'disabled'>>, question: string) {
+    if (!confirm(question)) return;
     setError('');
-    api(`users/${id}`, 'PATCH', changes).then(load).catch(show);
+    api(`users/${user.id}`, 'PATCH', changes)
+      .then(reload)
+      .catch((e: Error) => setError(e.message));
+  }
+
+  function changeRole(user: Row, role: Row['role']) {
+    change(user, { role }, `Change ${user.email} from ${user.role} to ${role}?`);
+  }
+
+  function toggle(user: Row) {
+    const question = user.disabled ? `Let ${user.email} sign in again?` : `Disable ${user.email} and sign them out?`;
+    change(user, { disabled: !user.disabled }, question);
   }
 
   return (
@@ -41,15 +39,13 @@ export function Users({ myEmail }: { myEmail: string }) {
                 <select
                   aria-label={`Role of ${user.email}`}
                   value={user.role}
-                  onChange={(e) => change(user.id, { role: e.target.value as Row['role'] })}
+                  onChange={(e) => changeRole(user, e.target.value as Row['role'])}
                 >
                   <option>ADMIN</option>
                   <option>STAFF</option>
                   <option>CUSTOMER</option>
                 </select>{' '}
-                <button onClick={() => change(user.id, { disabled: !user.disabled })}>
-                  {user.disabled ? 'Enable' : 'Disable'}
-                </button>
+                <button onClick={() => toggle(user)}>{user.disabled ? 'Enable' : 'Disable'}</button>
               </>
             )}
           </li>

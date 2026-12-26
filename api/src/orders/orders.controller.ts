@@ -15,6 +15,12 @@ export class OrdersController {
     return this.orders.list(user, page);
   }
 
+  // Where to send a transfer. Empty when the business does not accept transfers
+  @Get('payment-info')
+  paymentInfo() {
+    return { transferInstructions: process.env.PAYMENT_TRANSFER_INSTRUCTIONS ?? '' };
+  }
+
   @Get(':id')
   get(@Req() { user }: SignedIn, @Param() { id }: OrderId) {
     return this.orders.get(user, id);

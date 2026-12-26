@@ -210,13 +210,15 @@ test('expired links are refused', async () => {
   assert.equal((await call('auth/reset', { body })).status, 400);
 });
 
+const delivery = { paymentMethod: 'CASH', customerName: 'Anna', phone: '+961 70 000 000', address: 'Main street 1' };
+
 test('orders: owners only, server prices, all or nothing', async () => {
   const anna = await makeUser('anna', 'CUSTOMER');
   const ben = await makeUser('ben', 'CUSTOMER');
   const staff = await makeUser('clerk', 'STAFF');
   const item = await db().item.create({ data: { name: 'Cake', priceCents: 400 } });
   const order = (lines, cookie = anna.cookie, requestId = require('node:crypto').randomUUID()) =>
-    call('orders', { cookie, body: { lines, requestId } });
+    call('orders', { cookie, body: { ...delivery, lines, requestId } });
 
   assert.equal((await order([])).status, 400);
   assert.equal((await order([{ itemId: item.id, quantity: 1, priceCents: 1 }])).status, 400);
@@ -268,7 +270,7 @@ test('a repeated order request creates one order, also when sent at the same mom
   const item = await db().item.create({ data: { name: 'Pie', priceCents: 100 } });
   const requestId = require('node:crypto').randomUUID();
   const send = (quantity) =>
-    call('orders', { cookie: me.cookie, body: { requestId, lines: [{ itemId: item.id, quantity }] } });
+    call('orders', { cookie: me.cookie, body: { ...delivery, requestId, lines: [{ itemId: item.id, quantity }] } });
   const ids = await Promise.all([send(1), send(1), send(1)].map(async (res) => (await (await res).json()).id));
   assert.equal(new Set(ids).size, 1);
   assert.equal((await (await send(1)).json()).id, ids[0]);
@@ -280,7 +282,8 @@ test('customers cancel only their own new orders; large totals work', async () =
   const me = await makeUser('cancel', 'CUSTOMER');
   const other = await makeUser('other', 'CUSTOMER');
   const item = await db().item.create({ data: { name: 'Car', priceCents: 900_000_000_000 } });
-  const body = { requestId: require('node:crypto').randomUUID(), lines: [{ itemId: item.id, quantity: 2 }] };
+  const requestId = require('node:crypto').randomUUID();
+  const body = { ...delivery, requestId, lines: [{ itemId: item.id, quantity: 2 }] };
   const order = await (await call('orders', { cookie: me.cookie, body })).json();
   assert.equal(order.totalCents, 1_800_000_000_000);
   const cancel = (cookie) => call(`orders/${order.id}/cancel`, { cookie, body: {} });
@@ -549,4 +552,133 @@ test('forgot password answers without waiting for the account lookup', async () 
     release?.();
     users.findUnique = original;
   }
+});
+
+test('the site can see the two-factor state, turn it off, and gets readable errors', async () => {
+  const boss = await makeUser('twofactor', 'ADMIN');
+  const me = async () => (await call('auth/me', { cookie: boss.cookie })).json();
+  let state = await me();
+  assert.deepEqual([state.twoFactor, state.needsTwoFactor], [false, false]);
+  process.env.REQUIRE_ADMIN_2FA = 'true';
+  state = await me();
+  delete process.env.REQUIRE_ADMIN_2FA;
+  assert.deepEqual([state.role, state.needsTwoFactor], ['ADMIN', true]);
+
+  const { totp } = require('../dist/auth/totp');
+  const { secret } = await (await call('auth/2fa/setup', { cookie: boss.cookie, body: { password } })).json();
+  const code = totp(secret, Math.floor(Date.now() / 30_000));
+  const { codes } = await (await call('auth/2fa/enable', { cookie: boss.cookie, body: { code } })).json();
+  assert.equal((await me()).twoFactor, true);
+  const off = await call('auth/2fa/disable', { cookie: boss.cookie, body: { password, code: codes[0] } });
+  assert.equal(off.status, 200);
+  assert.equal((await me()).twoFactor, false);
+
+  const pricey = await call('items', { cookie: boss.cookie, body: { name: 'P', priceCents: 1e15 } });
+  assert.deepEqual((await pricey.json()).errors, ['The price is too high']);
+  const long = { currentPassword: password, newPassword: 'x'.repeat(80) };
+  const refused = await call('auth/password', { cookie: boss.cookie, body: long });
+  assert.deepEqual((await refused.json()).errors, ['The password is too long']);
+});
+
+test('orders keep delivery details, email both sides, and forget the person when the account is deleted', async () => {
+  const me = await makeUser('buyer', 'CUSTOMER');
+  const item = await db().item.create({ data: { name: 'Tea', priceCents: 150 } });
+  const order = (extra, headers) => {
+    const requestId = require('node:crypto').randomUUID();
+    const body = { ...delivery, requestId, lines: [{ itemId: item.id, quantity: 2 }], ...extra };
+    return call('orders', { cookie: me.cookie, body, headers });
+  };
+  for (const bad of [{ phone: 'call me' }, { address: '  ' }, { note: 'a\u0000b' }, { paymentMethod: 'CARD' }])
+    assert.equal((await order(bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await order({ paymentMethod: 'TRANSFER' })).status, 400); // not offered
+
+  process.env.PAYMENT_TRANSFER_INSTRUCTIONS = 'Send to 00 000 000';
+  process.env.ORDER_EMAIL = 'shop@example.com';
+  const info = await (await call('orders/payment-info', { cookie: me.cookie })).json();
+  assert.equal(info.transferInstructions, 'Send to 00 000 000');
+  const extra = { paymentMethod: 'TRANSFER', paymentReference: 'T-1', note: ' Ring twice ' };
+  const sent = await order(extra, { 'Accept-Language': 'ar' });
+  delete process.env.PAYMENT_TRANSFER_INSTRUCTIONS;
+  delete process.env.ORDER_EMAIL;
+  assert.equal(sent.status, 201);
+  const saved = await sent.json();
+  assert.equal(saved.note, 'Ring twice');
+  assert.equal(saved.paymentReference, 'T-1');
+  // The customer's email is in their language, the shop's is not
+  assert.match(mails.findLast((mail) => mail.to === me.email).text, /شكرًا.*\$3\.00/);
+  assert.equal(mails.findLast((mail) => mail.to === 'shop@example.com').subject, `New order #${saved.id}`);
+
+  assert.equal((await call('auth/delete', { cookie: me.cookie, body: { password } })).status, 200);
+  const left = await db().order.findUnique({ where: { id: saved.id } });
+  assert.deepEqual(
+    [left.customerName, left.phone, left.address, left.note, left.paymentReference],
+    [null, null, null, null, null],
+  );
+  assert.equal(left.totalCents, 300n);
+});
+
+test('contact messages: anyone sends, staff read, robots are ignored', async () => {
+  const staff = await makeUser('desk', 'STAFF');
+  const customer = await makeUser('visitor', 'CUSTOMER');
+  const note = { name: ' Ben ', email: 'ben@example.com', message: 'Are you open on Sunday?' };
+  process.env.CONTACT_EMAIL = 'desk@example.com';
+  assert.equal((await call('contact', { body: note })).status, 200);
+  assert.equal((await call('contact', { body: { ...note, message: 'BUY NOW', website: 'http://spam' } })).status, 200);
+  delete process.env.CONTACT_EMAIL;
+  assert.equal(mails.filter((mail) => mail.to === 'desk@example.com').length, 1);
+  assert.equal((await call('contact', { body: { ...note, message: 'null \u0000 inside' } })).status, 400);
+  assert.equal((await call('contact', { body: { ...note, email: 'nope' } })).status, 400);
+
+  assert.equal((await call('contact')).status, 401);
+  assert.equal((await call('contact', { cookie: customer.cookie })).status, 403);
+  const { items } = await (await call('contact', { cookie: staff.cookie })).json();
+  assert.deepEqual([items[0].name, items[0].message], ['Ben', note.message]);
+  const remove = (cookie) => call(`contact/${items[0].id}`, { method: 'DELETE', cookie });
+  assert.equal((await remove(customer.cookie)).status, 403);
+  assert.equal((await remove(staff.cookie)).status, 200);
+  assert.equal((await remove(staff.cookie)).status, 404);
+
+  const old = { ...note, createdAt: new Date(Date.now() - 400 * 86_400_000) };
+  const { id } = await db().contactMessage.create({ data: old });
+  await app.get(require('../dist/common/cleanup.service').CleanupService).run();
+  assert.equal(await db().contactMessage.findUnique({ where: { id } }), null);
+});
+
+test('item pictures: staff only, real pictures only, up to 2 MB', async () => {
+  const staff = await makeUser('photos', 'STAFF');
+  const customer = await makeUser('looker', 'CUSTOMER');
+  const item = await (await call('items', { cookie: staff.cookie, body: { name: 'Pic', priceCents: 1 } })).json();
+  assert.equal(item.imageVersion, null);
+  const path = `items/${item.id}/image`;
+  const png = (size) => Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(size - 8, 7)]);
+  const put = (data, cookie = staff.cookie, to = path) =>
+    call(to, { method: 'PUT', cookie, body: { data: data.toString('base64') } });
+  const full = png(2 * 1024 * 1024);
+
+  assert.equal((await call(path, { cookie: customer.cookie })).status, 404);
+  assert.equal((await put(png(100), customer.cookie)).status, 403);
+  assert.equal((await put(Buffer.from('<svg onload="alert(1)">'))).status, 400);
+  assert.equal((await put(png(2 * 1024 * 1024 + 1))).status, 400);
+  assert.equal((await put(png(100), staff.cookie, 'items/2147483647/image')).status, 404);
+  assert.equal((await put(full)).status, 200);
+
+  const shown = await call(path, { cookie: customer.cookie });
+  assert.equal(shown.headers.get('content-type'), 'image/png');
+  assert.equal(shown.headers.get('x-content-type-options'), 'nosniff');
+  assert.ok(Buffer.from(await shown.arrayBuffer()).equals(full));
+  // The version tells browsers when to load the picture again, also after an edit
+  const edited = await call(`items/${item.id}`, {
+    method: 'PATCH',
+    cookie: staff.cookie,
+    body: { name: 'Pic 2', priceCents: 2, version: 0 },
+  });
+  assert.ok((await edited.json()).imageVersion > 0);
+  // Other routes still refuse large bodies
+  const large = await call('contact', { body: { name: 'x'.repeat(200_000) } });
+  assert.equal(large.status, 413);
+
+  assert.equal((await call(path, { method: 'DELETE', cookie: customer.cookie })).status, 403);
+  assert.equal((await call(path, { method: 'DELETE', cookie: staff.cookie })).status, 200);
+  assert.equal((await call(path, { cookie: customer.cookie })).status, 404);
+  assert.ok((await db().auditLog.count({ where: { actorId: staff.id, action: { startsWith: 'item.image' } } })) >= 2);
 });

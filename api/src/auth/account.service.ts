@@ -87,6 +87,10 @@ export class AccountService {
     await this.db.$transaction(async (tx) => {
       await lockAdmins(tx);
       await tx.authToken.deleteMany({ where: { userId: id } });
+      await tx.order.updateMany({
+        where: { userId: id },
+        data: { customerName: null, phone: null, address: null, note: null, paymentReference: null },
+      });
       await tx.user.update({
         where: { id },
         data: {

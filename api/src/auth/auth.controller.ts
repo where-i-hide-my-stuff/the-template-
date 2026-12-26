@@ -11,13 +11,16 @@ import { AuthService } from './auth.service';
 // Backup codes have 20 characters, or 10 when an earlier version gave them out
 const codeFormat = /^(\d{6}|[a-f0-9]{10}|[a-f0-9]{20})$/;
 
+// bcrypt ignores anything after 72 bytes
+const NotTooLong = () => IsByteLength(0, 72, { message: 'The password is too long' });
+
 class Credentials {
   @IsEmail()
   @ApiProperty()
   email: string;
 
   @MinLength(8)
-  @IsByteLength(0, 72) // bcrypt ignores anything after 72 bytes
+  @NotTooLong()
   @ApiProperty()
   password: string;
 
@@ -29,7 +32,7 @@ class Credentials {
 
 class PasswordOnly {
   @IsString()
-  @IsByteLength(0, 72)
+  @NotTooLong()
   @ApiProperty()
   password: string;
 }
@@ -50,12 +53,12 @@ type SignedIn = Request & { user: { id: number } };
 
 class PasswordChange {
   @IsString()
-  @IsByteLength(0, 72)
+  @NotTooLong()
   @ApiProperty()
   currentPassword: string;
 
   @MinLength(8)
-  @IsByteLength(0, 72)
+  @NotTooLong()
   @ApiProperty()
   newPassword: string;
 }
@@ -73,7 +76,7 @@ class Verify {
   token: string;
 
   @IsString()
-  @IsByteLength(0, 72)
+  @NotTooLong()
   @ApiProperty()
   password: string;
 }
@@ -85,7 +88,7 @@ class Reset {
   token: string;
 
   @MinLength(8)
-  @IsByteLength(0, 72)
+  @NotTooLong()
   @ApiProperty()
   newPassword: string;
 }

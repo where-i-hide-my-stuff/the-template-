@@ -35,6 +35,9 @@ two-factor login with backup codes, data export, account deletion, admin user ma
 **Security:** roles checked on the server, routes locked by default, bcrypt, secure cookies, CSRF checks,
 input validation, security headers, rate limits, account pause after wrong passwords, audit log.
 
+**Shop basics:** item pictures, orders with delivery and payment details, order emails, contact form,
+emails in English and Arabic.
+
 **Data:** migrations, items example, orders example with owner checks and transactions,
 database timeouts, backup and restore commands.
 
@@ -58,6 +61,11 @@ weekly dependency update requests.
 | `PATCH /api/v1/orders/:id` (`status`) | Admin, staff |
 | `GET /api/v1/items?page=1&limit=20` (returns `items` and `hasMore`) | Signed in |
 | `GET /api/v1/items/:id` | Signed in |
+| `GET /api/v1/orders/payment-info` | Signed in |
+| `GET /api/v1/items/:id/image` | Signed in |
+| `PUT` (`data`: base64 JPEG, PNG or WebP, up to 2 MB), `DELETE /api/v1/items/:id/image` | Admin, staff |
+| `POST /api/v1/contact` | Anyone |
+| `GET /api/v1/contact`, `DELETE /api/v1/contact/:id` | Admin, staff |
 | `POST /api/v1/items`, `PATCH` and `DELETE /api/v1/items/:id` (delete needs `?version=`) | Admin, staff |
 
 ## Still to do
@@ -83,7 +91,8 @@ weekly dependency update requests.
 
 Copy the items example:
 
-1. Add a model to `schema.prisma` and a migration.
+1. Add a model to `schema.prisma` and a migration. Migrations run in alphabetical order, and `10_` comes before
+   `1_`: name the next ones `a01_...`, `a02_...`.
 2. Copy the `api/src/items/` folder: module, controller (routes and roles),
    service (database code) and DTO (input rules).
 3. Add the new module to `app.ts`.
@@ -95,7 +104,8 @@ ownership on every read and change.
     api/src/auth       sign-in and roles
     api/src/users      user management
     api/src/orders     example with owned records
-    api/src/mail       sending email
+    api/src/mail       sending email, and its texts in English and Arabic
+    api/src/contact    contact form messages
     api/src/items      example feature
     api/src/database   database connection
     api/src/common     shared helpers
@@ -133,6 +143,9 @@ One server serves both the API and the built website. Put it behind HTTPS: the l
 | `PORT` | Only if your host does not set it (default 3000) |
 | `TRUST_PROXY` | Number of proxies in front, usually `1` |
 | `SMTP_URL`, `MAIL_FROM` | From your email service |
+| `ORDER_EMAIL`, `CONTACT_EMAIL` | Who hears about new orders and messages (default: `ADMIN_EMAIL`) |
+| `PAYMENT_TRANSFER_INSTRUCTIONS` | Where to send a transfer. Empty means cash on delivery only |
+| `CURRENCY`, `MAIL_LANGUAGE` | For emails: for example `USD`, and `en` or `ar` for emails to the business |
 
 Create the first admin with `node --env-file-if-exists=.env api/dist/seed.js`
 (needs `ADMIN_EMAIL` and `ADMIN_PASSWORD`).
