@@ -3,6 +3,7 @@ import { compare, hash } from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { audit } from '../common/audit';
 import { PrismaService } from '../database/prisma.service';
+import { open, seal } from './secret-box';
 import { matchStep, newSecret } from './totp';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -29,7 +30,7 @@ export class AccountService {
       });
       return count === 1;
     }
-    const step = user.totpSecret && code.length === 6 ? matchStep(user.totpSecret, code) : undefined;
+    const step = user.totpSecret && code.length === 6 ? matchStep(open(user.totpSecret), code) : undefined;
     if (step === undefined) return false;
     const { count } = await this.db.user.updateMany({
       where: { id: user.id, totpLastStep: { lt: step } },
@@ -42,7 +43,7 @@ export class AccountService {
     const user = await this.confirm(id, password);
     if (user.totpEnabled) throw new BadRequestException('Two-factor login is already on');
     const secret = newSecret();
-    await this.db.user.update({ where: { id }, data: { totpSecret: secret } });
+    await this.db.user.update({ where: { id }, data: { totpSecret: seal(secret) } });
     return { secret };
   }
 

@@ -2,8 +2,9 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { IsByteLength, IsEmail, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
-import type { CookieOptions, Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import { AccountService } from './account.service';
+import { cookie } from './session';
 import { Public } from './auth.guard';
 import { AuthService } from './auth.service';
 
@@ -18,7 +19,7 @@ class Credentials {
   password: string;
 
   @ValidateIf((_, value) => value)
-  @Matches(/^(\d{6}|[a-f0-9]{10})$/)
+  @Matches(/^(\d{6}|[a-f0-9]{10})$/, { message: 'Enter a 6-digit code or a backup code' })
   @ApiPropertyOptional()
   code?: string;
 }
@@ -31,13 +32,13 @@ class PasswordOnly {
 }
 
 class CodeOnly {
-  @Matches(/^(\d{6}|[a-f0-9]{10})$/)
+  @Matches(/^(\d{6}|[a-f0-9]{10})$/, { message: 'Enter a 6-digit code or a backup code' })
   @ApiProperty()
   code: string;
 }
 
 class PasswordAndCode extends PasswordOnly {
-  @Matches(/^(\d{6}|[a-f0-9]{10})$/)
+  @Matches(/^(\d{6}|[a-f0-9]{10})$/, { message: 'Enter a 6-digit code or a backup code' })
   @ApiProperty()
   code: string;
 }
@@ -87,8 +88,6 @@ class Reset {
 }
 
 const perMinute = (limit: number) => Throttle({ default: { limit, ttl: 60_000 } });
-
-const cookie: CookieOptions = { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV !== 'development' };
 
 @Controller('auth')
 export class AuthController {
