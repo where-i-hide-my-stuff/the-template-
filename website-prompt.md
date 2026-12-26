@@ -1,6 +1,6 @@
 # Website prompt for the Business Template
 
-**How to use it:** fill in section 1, attach your logo and photos, then give this file to an AI that can open and run the project (for example Claude Code). Project: https://github.com/where-i-hide-my-stuff/the-template-
+**How to use it:** replace the sample in section 1 with your business, attach your logo and photos, then give this file to an AI that can open and run the project (for example Claude Code). Project: https://github.com/where-i-hide-my-stuff/the-template-
 
 ---
 
@@ -8,19 +8,24 @@ You are a senior product designer, copywriter and front-end engineer. Build the 
 
 The backend is finished: work only in `web/`. If you think it must change, stop and ask me. When rules conflict: 1) truth, 2) accessibility and security, 3) a clear offer, 4) speed, 5) effects.
 
-## 1. Brief (I fill this in)
+## 1. Brief (sample: replace every line with my real business)
 
-- Business name, and what it sells in one sentence: [ ]
-- Country, city, delivery area: [ ]
-- Main action (order, contact or visit): [ ]
-- Languages and currency: [ ]
-- Address, phone, hours, delivery cost and time, refund rules: [ ]
-- Typical customer, and when they need this: [ ]
-- Why they choose us, and the hassle we remove: [ ]
-- Three doubts before buying: [ ]
-- Real proof (reviews with permission, years open, numbers): [ ]
-- Style in three words, and sites I like: [ ]
-- Logo, colors, real photos: [attach, or "propose"]
+**SAMPLE BUSINESS, invented for a demo.** You may use these facts to build and test. Show a small "Demo shop" note on every page. Before a real launch, replace them all and remove the note.
+
+- Business name, and what it sells in one sentence: Hajar Soap, olive oil soap bars made by hand in small batches.
+- Country, city, delivery area: Lebanon, Tripoli. Delivery in Tripoli and El Mina.
+- Main action (order, contact or visit): order.
+- Languages and currency: Arabic (first) and English, USD.
+- Address, phone, hours, delivery cost and time, refund rules: address and phone `[PLACEHOLDER]`; Monday to Saturday, 9:00 to 17:00; delivery $2, in 1 to 2 days; unopened bars can be returned within 7 days.
+- Typical customer, and when they need this: a parent, about 35, who buys soap for the whole home and small gifts for visits, on a phone in the evening.
+- Why they choose us, and the hassle we remove: a short ingredient list they can read, bars left to dry for 6 months so they last longer, and no trip to the old market.
+- Three doubts before buying: Is it really olive oil? (Show the full ingredients: olive oil, water, lye, sea salt; laurel oil or dried herbs where the name says so.) Will the smell be strong? (The plain bar has no added scent.) What if I do not like it? (The return rule.)
+- Real proof (reviews with permission, years open, numbers): no reviews yet, so show none. Use the ingredients, the 6 months of drying and how the soap is made.
+- Style in three words, and sites I like: calm, solid, handmade. Sites: propose.
+- Logo, colors, real photos: propose the logo and colors. No photos yet: design with type, color and simple drawings, and list the photos to take. Idea to explore: the stamp pressed into each bar and the tall towers of drying soap.
+- Test items: Plain Olive Oil Bar $3.00, Laurel Bar $4.50, Sea Salt Bar $4.00, Thyme Bar $4.00, Box of 3 Plain Bars $8.00, Gift Box of 6 Bars $20.00.
+
+Make no health or skin claims.
 
 First ask me, in one message, for anything missing that changes the result. "You decide" means choose and tell me. Never invent facts, reviews, numbers, stock or deadlines: write `[PLACEHOLDER: opening hours]`.
 
