@@ -49,6 +49,7 @@ jobs:
           docker run -d --name app --network host \
             -e DATABASE_URL=postgresql://postgres:app@localhost:5432/postgres \
             -e JWT_SECRET=ci-only-secret-0123456789abcdefghij \
+            -e REQUIRE_EMAIL_VERIFICATION=false \
             -e APP_ORIGIN=http://localhost:3000 app
           timeout 90 sh -c 'until curl -fs http://localhost:3000/api/v1/health; do sleep 2; done' || { docker logs app; exit 1; }
           curl -fs -H 'Accept: text/html' http://localhost:3000/ | grep -q 'id="root"'

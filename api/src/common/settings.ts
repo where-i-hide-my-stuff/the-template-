@@ -16,3 +16,9 @@ export function trueOrFalse(name: string, fallback: boolean) {
   if (text !== 'true' && text !== 'false') throw new Error(`${name} must be true or false, not "${text}"`);
   return text === 'true';
 }
+
+export function required(name: string, hint = 'see .env.example') {
+  const text = process.env[name]?.trim();
+  if (!text) throw new Error(`Set ${name}, ${hint}`);
+  return text;
+}

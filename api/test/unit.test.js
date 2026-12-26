@@ -24,6 +24,45 @@ test('settings: blank means the default, and nonsense stops the start', () => {
   delete process.env.TEST_SETTING;
 });
 
+// Runs with these settings, then puts the old ones back. undefined removes a setting
+function withSettings(settings, run) {
+  const old = Object.fromEntries(Object.keys(settings).map((name) => [name, process.env[name]]));
+  const apply = (values) => {
+    for (const [name, value] of Object.entries(values)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  };
+  apply(settings);
+  try {
+    return run();
+  } finally {
+    apply(old);
+  }
+}
+
+test('without a database address the app does not start', () => {
+  const { PrismaService } = require('../dist/database/prisma.service');
+  for (const DATABASE_URL of [undefined, '', '  '])
+    withSettings({ DATABASE_URL }, () => assert.throws(() => new PrismaService(), /DATABASE_URL/));
+});
+
+test('a live site that confirms emails does not start without an email service', () => {
+  const { MailService } = require('../dist/mail/mail.service');
+  const start = (settings) => withSettings(settings, () => new MailService());
+  const live = {
+    NODE_ENV: 'production',
+    REQUIRE_EMAIL_VERIFICATION: undefined,
+    SMTP_URL: 'smtp://localhost:2525',
+    MAIL_FROM: 'Shop <shop@example.com>',
+  };
+  assert.throws(() => start({ ...live, SMTP_URL: '' }), /SMTP_URL/);
+  assert.throws(() => start({ ...live, MAIL_FROM: undefined }), /MAIL_FROM/);
+  assert.ok(start(live));
+  assert.ok(start({ ...live, SMTP_URL: '', REQUIRE_EMAIL_VERIFICATION: 'false' }));
+  assert.ok(start({ ...live, SMTP_URL: '', MAIL_FROM: undefined, NODE_ENV: 'development' }));
+});
+
 test('order total is price times quantity, in cents', () => {
   assert.equal(orderTotal([]), 0);
   assert.equal(

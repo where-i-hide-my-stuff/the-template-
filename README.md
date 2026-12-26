@@ -53,6 +53,7 @@ weekly dependency update requests.
 | `POST /api/v1/auth/password` | Signed in |
 | `GET /api/v1/users?page=1&limit=20` | Admin |
 | `PATCH /api/v1/users/:id` (`role`, `disabled`) | Admin |
+| `GET /api/v1/users/audit?page=1&limit=20` (newest first) | Admin |
 | `GET /api/v1/health` | Anyone |
 | `POST /api/v1/auth/verify`, `/forgot`, `/reset`, `/email/confirm` | Anyone |
 | `POST /api/v1/auth/email` (change email) | Signed in |
@@ -142,7 +143,7 @@ One server serves both the API and the built website. Put it behind HTTPS: the l
 | `HOST` | `0.0.0.0` on most hosts. Already set in the Dockerfile |
 | `PORT` | Only if your host does not set it (default 3000) |
 | `TRUST_PROXY` | Number of proxies in front, usually `1` |
-| `SMTP_URL`, `MAIL_FROM` | From your email service |
+| `SMTP_URL`, `MAIL_FROM` | From your email service. Needed, unless `REQUIRE_EMAIL_VERIFICATION=false` |
 | `ORDER_EMAIL`, `CONTACT_EMAIL` | Who hears about new orders and messages (default: `ADMIN_EMAIL`) |
 | `PAYMENT_TRANSFER_INSTRUCTIONS` | Where to send a transfer. Empty means cash on delivery only |
 | `CURRENCY`, `MAIL_LANGUAGE` | For emails: for example `USD`, and `en` or `ar` for emails to the business |
@@ -161,7 +162,8 @@ Create the first admin with `node --env-file-if-exists=.env api/dist/seed.js`
 
 New accounts confirm their email before signing in, and can reset a forgotten password.
 In development, without `SMTP_URL`, emails are printed in the terminal: open the link from there.
-In production set `SMTP_URL` and `MAIL_FROM` from any email service, or set
+In production the app does not start without `SMTP_URL` and `MAIL_FROM`, because nobody could
+confirm a new account. Set them from any email service, or set
 `REQUIRE_EMAIL_VERIFICATION=false` to skip confirmation.
 
 ## Records that belong to a user

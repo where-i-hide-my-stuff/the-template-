@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import type { Email } from '@prisma/client';
 import { createTransport } from 'nodemailer';
-import { trueOrFalse } from '../common/settings';
+import { required, trueOrFalse } from '../common/settings';
 import { open, seal } from '../auth/secret-box';
 import { PrismaService } from '../database/prisma.service';
 
@@ -22,7 +22,14 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   readonly siteUrl = process.env.APP_ORIGIN || 'http://localhost:5173';
   readonly verificationRequired = trueOrFalse('REQUIRE_EMAIL_VERIFICATION', true);
 
-  constructor(private db: PrismaService) {}
+  constructor(private db: PrismaService) {
+    // Otherwise people could register, but would never get the link they need to sign in
+    if (process.env.NODE_ENV !== 'development' && this.verificationRequired) {
+      const hint = 'or set REQUIRE_EMAIL_VERIFICATION=false';
+      required('SMTP_URL', hint);
+      required('MAIL_FROM', hint);
+    }
+  }
 
   onModuleInit() {
     if (!this.transport) return;

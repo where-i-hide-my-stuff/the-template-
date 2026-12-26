@@ -1,7 +1,7 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
-import { wholeNumber } from '../common/settings';
+import { required, wholeNumber } from '../common/settings';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleDestroy {
@@ -10,7 +10,7 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
     const timeout = wholeNumber('DB_TIMEOUT_MS', 10_000, 1);
     super({
       adapter: new PrismaPg({
-        connectionString: process.env.DATABASE_URL,
+        connectionString: required('DATABASE_URL'),
         connectionTimeoutMillis: 5_000,
         statement_timeout: timeout,
         query_timeout: timeout + 1_000,

@@ -25,8 +25,19 @@ export class UsersService {
   }
 
   // Newest first
-  auditLog({ page, limit }: Page) {
-    return this.db.auditLog.findMany({ orderBy: { id: 'desc' }, skip: (page - 1) * limit, take: limit });
+  async auditLog({ page, limit }: Page) {
+    const rows = await this.db.auditLog.findMany({
+      orderBy: { id: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit + 1,
+    });
+    const actors = await this.db.user.findMany({
+      where: { id: { in: rows.map((entry) => entry.actorId) } },
+      select: { id: true, email: true },
+    });
+    const emails = new Map(actors.map((user) => [user.id, user.email]));
+    const items = rows.slice(0, limit).map((entry) => ({ ...entry, actorEmail: emails.get(entry.actorId) ?? null }));
+    return { items, hasMore: rows.length > limit };
   }
 
   async update(adminId: number, id: number, { role, disabled }: UserEdit) {

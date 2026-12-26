@@ -450,6 +450,26 @@ test('two-factor login, data export, account deletion and audit log', async () =
   assert.ok(await db.auditLog.findFirst({ where: { action: 'account.deleted' } }));
 });
 
+test('the audit log comes in pages, newest first, and says who did it', async () => {
+  const admin = await makeUser('reader', 'ADMIN');
+  for (const action of ['first', 'second'])
+    await db().auditLog.create({ data: { action, actorId: admin.id, targetId: 5 } });
+  // An entry can be about someone who is not in the database
+  await db().auditLog.create({ data: { action: 'third', actorId: 2147483647, targetId: 5 } });
+  const read = async (page) => (await call(`users/audit?limit=2&page=${page}`, { cookie: admin.cookie })).json();
+  const one = await read(1);
+  assert.deepEqual(
+    one.items.map((entry) => [entry.action, entry.actorEmail]),
+    [
+      ['third', null],
+      ['second', admin.email],
+    ],
+  );
+  assert.equal(one.hasMore, true);
+  assert.equal((await read(2)).items[0].action, 'first');
+  assert.deepEqual(await read(100000), { items: [], hasMore: false });
+});
+
 test('item changes are audited', async () => {
   const db = app.get(require('../dist/database/prisma.service').PrismaService);
   const items = app.get(require('../dist/items/items.service').ItemsService);
@@ -637,6 +657,9 @@ test('contact messages: anyone sends, staff read, robots are ignored', async () 
   assert.equal((await remove(customer.cookie)).status, 403);
   assert.equal((await remove(staff.cookie)).status, 200);
   assert.equal((await remove(staff.cookie)).status, 404);
+  // Only the delete that worked is in the audit log
+  const entry = { action: 'contact.deleted', actorId: staff.id, targetId: items[0].id };
+  assert.equal(await db().auditLog.count({ where: entry }), 1);
 
   const old = { ...note, createdAt: new Date(Date.now() - 400 * 86_400_000) };
   const { id } = await db().contactMessage.create({ data: old });
