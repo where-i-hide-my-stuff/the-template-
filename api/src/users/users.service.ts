@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { lockAdmins, requireAnAdmin } from '../common/admins';
 import { audit } from '../common/audit';
 import type { Page } from '../common/page';
 import { PrismaService } from '../database/prisma.service';
@@ -33,13 +34,19 @@ export class UsersService {
     if (id === adminId) throw new BadRequestException('You cannot change your own account here');
     const target = await this.db.user.findUnique({ where: { id }, select: { email: true } });
     if (target?.email.endsWith('@deleted.invalid')) throw new BadRequestException('This account was deleted');
-    const user = await this.db.user.update({
-      where: { id },
-      // Disabling also ends the user's sessions for good
-      data: { role, disabled, ...(disabled && { tokenVersion: { increment: 1 } }) },
-      select: fields,
+    // The change and its audit entry are saved together, or not at all
+    const user = await this.db.$transaction(async (tx) => {
+      await lockAdmins(tx);
+      const changed = await tx.user.update({
+        where: { id },
+        // Disabling also ends the user's sessions for good
+        data: { role, disabled, ...(disabled && { tokenVersion: { increment: 1 } }) },
+        select: fields,
+      });
+      await requireAnAdmin(tx);
+      await audit(tx, `user.changed role=${changed.role} disabled=${changed.disabled}`, adminId, id);
+      return changed;
     });
-    await audit(this.db, `user.changed role=${user.role} disabled=${user.disabled}`, adminId, id);
     this.log.log(`user=${id} changed by admin=${adminId} role=${user.role} disabled=${user.disabled}`);
     return user;
   }

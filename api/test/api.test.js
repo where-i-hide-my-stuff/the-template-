@@ -454,3 +454,21 @@ test('a paused account still lets its owner in from a known browser', async () =
   assert.equal((await call('auth/login', { body: { email, password }, cookie: 'device=wrong' })).status, 401);
   assert.equal((await call('auth/login', { body: { email, password }, cookie: device })).status, 200);
 });
+
+test('two admins demoting each other at once still leaves one', async () => {
+  const { hash } = require('bcryptjs');
+  const password = 'correct-horse-battery';
+  await db().user.updateMany({ where: { role: 'ADMIN' }, data: { disabled: true } });
+  const admins = [];
+  for (const name of ['first', 'second']) {
+    const email = `${name}-${Date.now()}@example.com`;
+    const data = { email, password: await hash(password, 4), emailVerified: true, role: 'ADMIN' };
+    const { id } = await db().user.create({ data });
+    admins.push({ id, cookie: cookieOf(await call('auth/login', { body: { email, password } })) });
+  }
+  const [a, b] = admins;
+  const demote = (from, to) =>
+    call(`users/${to.id}`, { method: 'PATCH', cookie: from.cookie, body: { role: 'STAFF' } });
+  await Promise.all([demote(a, b), demote(b, a)]);
+  assert.equal(await db().user.count({ where: { role: 'ADMIN', disabled: false } }), 1);
+});

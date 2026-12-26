@@ -155,7 +155,7 @@ In production set `SMTP_URL` and `MAIL_FROM` from any email service, or set
 
 Copy `api/src/orders/`: take the owner from the signed-in user (never from the request),
 filter every read and change by owner, and use `$transaction` when several rows must
-be saved together. Orders have no screen yet.
+be saved together. The orders screen is `web/src/Orders.tsx`.
 
 ## Errors
 

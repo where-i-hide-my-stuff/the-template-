@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { compare, hash } from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
+import { lockAdmins, requireAnAdmin } from '../common/admins';
 import { audit } from '../common/audit';
 import { PrismaService } from '../database/prisma.service';
 import { open, seal } from './secret-box';
@@ -79,15 +80,15 @@ export class AccountService {
   // Personal data is erased. The row stays, so order records remain complete.
   async remove(id: number, password: string) {
     const user = await this.confirm(id, password);
-    const admins = await this.db.user.count({ where: { role: 'ADMIN', disabled: false, id: { not: id } } });
-    if (user.role === 'ADMIN' && !admins) throw new BadRequestException('The last admin cannot be deleted');
-    await this.db.$transaction([
-      this.db.authToken.deleteMany({ where: { userId: id } }),
-      this.db.user.update({
+    const unusable = await hash(randomBytes(32).toString('hex'), 12);
+    await this.db.$transaction(async (tx) => {
+      await lockAdmins(tx);
+      await tx.authToken.deleteMany({ where: { userId: id } });
+      await tx.user.update({
         where: { id },
         data: {
           email: `deleted-${id}@deleted.invalid`,
-          password: await hash(randomBytes(32).toString('hex'), 12),
+          password: unusable,
           role: 'CUSTOMER',
           disabled: true,
           emailVerified: false,
@@ -96,8 +97,9 @@ export class AccountService {
           backupCodes: [],
           tokenVersion: { increment: 1 },
         },
-      }),
-    ]);
-    await audit(this.db, 'account.deleted', id);
+      });
+      if (user.role === 'ADMIN') await requireAnAdmin(tx);
+      await audit(tx, 'account.deleted', id);
+    });
   }
 }
