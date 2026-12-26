@@ -294,6 +294,12 @@ test('two-factor login, data export, account deletion and audit log', async () =
   assert.equal((await signIn()).status, 401);
   assert.equal((await signIn(totp(secret, step))).status, 401); // a used code is refused
   assert.equal((await signIn(totp(secret, step + 1))).status, 200);
+  const user = await db.user.findUnique({ where: { email: address } });
+  const backup = 'abcdef0123';
+  const saved = require('node:crypto').createHash('sha256').update(backup).digest('hex');
+  await db.user.update({ where: { id: user.id }, data: { backupCodes: [saved] } });
+  assert.equal((await signIn(backup)).status, 200);
+  assert.equal((await signIn(backup)).status, 401);
 
   const data = await (await call('auth/export', { cookie })).json();
   assert.equal(data.account.email, address);
@@ -305,6 +311,17 @@ test('two-factor login, data export, account deletion and audit log', async () =
   assert.equal((await call('auth/me', { cookie })).status, 401);
   assert.equal(await db.user.findUnique({ where: { email: address } }), null);
   assert.ok(await db.auditLog.findFirst({ where: { action: 'account.deleted' } }));
+});
+
+test('item changes are audited', async () => {
+  const db = app.get(require('../dist/database/prisma.service').PrismaService);
+  const items = app.get(require('../dist/items/items.service').ItemsService);
+  const item = await items.create(7, { name: 'Audited', priceCents: 1 });
+  await items.remove(7, item.id);
+  assert.equal(
+    await db.auditLog.count({ where: { actorId: 7, targetId: item.id, action: { startsWith: 'item.' } } }),
+    2,
+  );
 });
 
 test('health and security headers', async () => {

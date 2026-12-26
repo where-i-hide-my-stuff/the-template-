@@ -6,7 +6,11 @@ import { EmailLink } from './EmailLink';
 import { Password } from './Password';
 import { Account } from './Account';
 import { Users } from './Users';
+import { Orders } from './Orders';
+import { brand } from './brand';
 import './styles.css';
+
+document.title = brand.name;
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -63,6 +67,14 @@ function App() {
     setNotice(message);
   }
 
+  if (location.pathname !== '/')
+    return (
+      <main>
+        <h1>Page not found</h1>
+        <a href="/">Go to the home page</a>
+      </main>
+    );
+
   if (loading) return <main>Loading...</main>;
 
   if (link) return <EmailLink type={link[1] as 'verify' | 'reset'} token={link[2]} onDone={closeLink} />;
@@ -70,13 +82,15 @@ function App() {
   if (user)
     return (
       <main>
-        <h1>Dashboard</h1>
+        <h1>{brand.name}</h1>
         <p>
           {user.email} ({user.role})
         </p>
         <button onClick={logout}>Sign out</button>
         <Items canEdit={user.role !== 'CUSTOMER'} />
+        <Orders isStaff={user.role !== 'CUSTOMER'} />
         {user.role === 'ADMIN' && <Users myEmail={user.email} />}
+        <h2>Account settings</h2>
         <Password />
         <Account isAdmin={user.role === 'ADMIN'} />
       </main>
@@ -86,9 +100,16 @@ function App() {
     <main>
       <h1>Sign in</h1>
       <form onSubmit={submit}>
-        <input name="email" type="email" placeholder="Email" required />
-        <input name="password" type="password" placeholder="Password (8+ characters)" minLength={8} required />
-        <input name="code" aria-label="2FA code" placeholder="2FA code (only if turned on)" inputMode="numeric" />
+        <input name="email" type="email" aria-label="Email" placeholder="Email" required />
+        <input
+          name="password"
+          type="password"
+          aria-label="Password (8+ characters)"
+          placeholder="Password (8+ characters)"
+          minLength={8}
+          required
+        />
+        <input name="code" aria-label="2FA code" placeholder="2FA code (only if turned on)" />
         <button value="login">Sign in</button>
         <button value="register">Create account</button>
         <button type="button" onClick={(e) => forgot(String(new FormData(e.currentTarget.form!).get('email')))}>

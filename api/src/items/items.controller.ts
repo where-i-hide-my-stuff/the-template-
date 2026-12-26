@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { Roles } from '../auth/auth.guard';
 import { Page } from '../common/page';
 import { IdParam, ItemEdit, ItemInput } from './item.dto';
@@ -21,19 +21,19 @@ export class ItemsController {
 
   @Post()
   @Roles('ADMIN', 'STAFF')
-  create(@Body() data: ItemInput) {
-    return this.items.create(data);
+  create(@Req() req: { user: { id: number } }, @Body() data: ItemInput) {
+    return this.items.create(req.user.id, data);
   }
 
   @Patch(':id')
   @Roles('ADMIN', 'STAFF')
-  update(@Param() { id }: IdParam, @Body() data: ItemEdit) {
-    return this.items.update(id, data);
+  update(@Req() req: { user: { id: number } }, @Param() { id }: IdParam, @Body() data: ItemEdit) {
+    return this.items.update(req.user.id, id, data);
   }
 
   @Delete(':id')
   @Roles('ADMIN', 'STAFF')
-  remove(@Param() { id }: IdParam) {
-    return this.items.remove(id);
+  remove(@Req() req: { user: { id: number } }, @Param() { id }: IdParam) {
+    return this.items.remove(req.user.id, id);
   }
 }

@@ -63,12 +63,20 @@ export function Items({ canEdit }: { canEdit: boolean }) {
       </ul>
       {canEdit && (
         <form key={editing?.id ?? 'new'} onSubmit={save}>
-          <input name="name" placeholder="Name" maxLength={100} required defaultValue={editing?.name} />
+          <input
+            name="name"
+            aria-label="Name"
+            placeholder="Name"
+            maxLength={100}
+            required
+            defaultValue={editing?.name}
+          />
           <input
             name="price"
             type="number"
             step="0.01"
             min="0"
+            aria-label="Price"
             placeholder="Price"
             required
             defaultValue={editing ? editing.priceCents / 100 : ''}

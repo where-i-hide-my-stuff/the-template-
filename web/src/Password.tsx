@@ -23,6 +23,7 @@ export function Password() {
         <input
           name="currentPassword"
           type="password"
+          aria-label="Current password"
           placeholder="Current password"
           autoComplete="current-password"
           required
@@ -30,6 +31,7 @@ export function Password() {
         <input
           name="newPassword"
           type="password"
+          aria-label="New password (8+ characters)"
           placeholder="New password (8+ characters)"
           autoComplete="new-password"
           minLength={8}

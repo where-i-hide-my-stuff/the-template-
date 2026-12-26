@@ -1,4 +1,5 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { audit } from '../common/audit';
 import type { Page } from '../common/page';
 import { PrismaService } from '../database/prisma.service';
 import type { ItemEdit, ItemInput } from './item.dto';
@@ -19,23 +20,34 @@ export class ItemsService {
     return item;
   }
 
-  create(data: ItemInput) {
-    return this.db.item.create({ data });
-  }
-
-  async update(id: number, { version, ...data }: ItemEdit) {
-    // Only save if nobody changed the item since it was loaded
-    const [item] = await this.db.item.updateManyAndReturn({
-      where: { id, version },
-      data: { ...data, version: { increment: 1 } },
+  // Each change and its audit entry are saved together
+  create(actorId: number, data: ItemInput) {
+    return this.db.$transaction(async (tx) => {
+      const item = await tx.item.create({ data });
+      await audit(tx, 'item.created', actorId, item.id);
+      return item;
     });
-    if (!item) throw new ConflictException('Item was changed or deleted. Reload and try again.');
-    return item;
   }
 
-  async remove(id: number) {
-    const { count } = await this.db.item.deleteMany({ where: { id } });
-    if (!count) throw new NotFoundException();
-    return { ok: true };
+  update(actorId: number, id: number, { version, ...data }: ItemEdit) {
+    return this.db.$transaction(async (tx) => {
+      // Only save if nobody changed the item since it was loaded
+      const [item] = await tx.item.updateManyAndReturn({
+        where: { id, version },
+        data: { ...data, version: { increment: 1 } },
+      });
+      if (!item) throw new ConflictException('Item was changed or deleted. Reload and try again.');
+      await audit(tx, 'item.updated', actorId, id);
+      return item;
+    });
+  }
+
+  remove(actorId: number, id: number) {
+    return this.db.$transaction(async (tx) => {
+      const { count } = await tx.item.deleteMany({ where: { id } });
+      if (!count) throw new NotFoundException();
+      await audit(tx, 'item.deleted', actorId, id);
+      return { ok: true };
+    });
   }
 }

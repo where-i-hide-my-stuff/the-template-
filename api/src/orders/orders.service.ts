@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { OrderStatus } from '@prisma/client';
+import { audit } from '../common/audit';
 import type { CurrentUser } from '../auth/auth.guard';
 import type { Page } from '../common/page';
 import { PrismaService } from '../database/prisma.service';
@@ -53,8 +54,11 @@ export class OrdersService {
     await this.get(user, id);
     // NEW can become PAID or CANCELLED, PAID can only be CANCELLED
     const from: OrderStatus[] = status === 'PAID' ? ['NEW'] : ['NEW', 'PAID'];
-    const { count } = await this.db.order.updateMany({ where: { id, status: { in: from } }, data: { status } });
-    if (!count) throw new ConflictException('The order cannot be changed to this status');
+    await this.db.$transaction(async (tx) => {
+      const { count } = await tx.order.updateMany({ where: { id, status: { in: from } }, data: { status } });
+      if (!count) throw new ConflictException('The order cannot be changed to this status');
+      await audit(tx, `order.status=${status}`, user.id, id);
+    });
     return this.get(user, id);
   }
 }

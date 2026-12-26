@@ -83,7 +83,7 @@ The packages and database image must have been downloaded once before.
 **Accounts**
 - [x] Account deletion (personal data erased, order records kept)
 - [x] Two-factor login (screen shown to admins)
-- [ ] Two-factor backup codes
+- [x] Two-factor backup codes
 - [x] Data export
 
 **Security and structure**
@@ -94,7 +94,7 @@ The packages and database image must have been downloaded once before.
 **Quality**
 - [ ] Code review checklist and a dependency update routine
 - [ ] Secret scan (Gitleaks) and code scan (Semgrep) in CI
-- [ ] Threat model
+- [x] Threat model (`THREAT_MODEL.md`)
 
 ## Adding a feature
 
@@ -270,6 +270,6 @@ caching and background jobs, passkeys.
 
 ## Lost authenticator
 
-There are no backup codes yet. After checking who is asking, run in the database:
+Sign in with a backup code. Without one, after checking who is asking, run in the database:
 
     UPDATE "User" SET "totpEnabled" = false, "totpSecret" = NULL WHERE email = 'admin@example.com';
