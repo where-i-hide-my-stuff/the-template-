@@ -58,8 +58,13 @@ function App() {
   }
 
   async function logout() {
-    await api('auth/logout', 'POST', {}).catch(() => {});
-    setUser(null);
+    setError('');
+    try {
+      await api('auth/logout', 'POST', {});
+      setUser(null);
+    } catch (err) {
+      setError(`You are still signed in: ${(err as Error).message}`);
+    }
   }
 
   async function forgot(email: string) {
@@ -101,6 +106,7 @@ function App() {
           {user.email} ({user.role})
         </p>
         <button onClick={logout}>Sign out</button>
+        {error && <p role="alert">{error}</p>}
         <Items canEdit={user.role !== 'CUSTOMER'} />
         <Orders isStaff={user.role !== 'CUSTOMER'} />
         {user.role === 'ADMIN' && <Users myEmail={user.email} />}

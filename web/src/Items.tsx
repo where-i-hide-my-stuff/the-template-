@@ -9,8 +9,16 @@ export function Items({ canEdit }: { canEdit: boolean }) {
   const [editing, setEditing] = useState<Item | null>(null);
   const [error, setError] = useState('');
   const [busy, once] = useBusy();
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
 
-  const load = () => api<{ items: Item[] }>('items?limit=100').then((page) => setItems(page.items));
+  const load = () =>
+    api<{ items: Item[]; hasMore: boolean }>(`items?page=${page}`).then((data) => {
+      // The last item of a page was deleted: go back one page
+      if (!data.items.length && page > 1) return setPage(page - 1);
+      setItems(data.items);
+      setHasMore(data.hasMore);
+    });
   const run = (work: Promise<unknown>) => {
     setError('');
     return work.then(load).catch((e: Error) => {
@@ -24,9 +32,9 @@ export function Items({ canEdit }: { canEdit: boolean }) {
 
   useEffect(() => {
     run(Promise.resolve());
-    // Runs on first show only
+    // Runs on first show and when the page changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [page]);
 
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -57,7 +65,11 @@ export function Items({ canEdit }: { canEdit: boolean }) {
               <>
                 {' '}
                 <button onClick={() => setEditing(item)}>Edit</button>
-                <button onClick={() => confirm(`Delete ${item.name}?`) && run(api(`items/${item.id}`, 'DELETE'))}>
+                <button
+                  onClick={() =>
+                    confirm(`Delete ${item.name}?`) && run(api(`items/${item.id}?version=${item.version}`, 'DELETE'))
+                  }
+                >
                   Delete
                 </button>
               </>
@@ -65,6 +77,8 @@ export function Items({ canEdit }: { canEdit: boolean }) {
           </li>
         ))}
       </ul>
+      {page > 1 && <button onClick={() => setPage(page - 1)}>Previous</button>}{' '}
+      {hasMore && <button onClick={() => setPage(page + 1)}>Next</button>}
       {canEdit && (
         <form key={editing?.id ?? 'new'} onSubmit={save}>
           <input

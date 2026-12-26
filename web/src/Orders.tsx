@@ -33,10 +33,19 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
   useEffect(load, [load]);
 
   // The item list is read when the box is opened, so new items appear
-  const loadItems = () =>
-    api<{ items: Item[] }>('items?limit=100')
-      .then((data) => setItems(data.items))
-      .catch(fail);
+  const loadItems = async () => {
+    try {
+      const all: Item[] = [];
+      for (let next = 1, more = true; more; next++) {
+        const data = await api<{ items: Item[]; hasMore: boolean }>(`items?page=${next}&limit=100`);
+        all.push(...data.items);
+        more = data.hasMore;
+      }
+      setItems(all);
+    } catch (e) {
+      fail(e as Error);
+    }
+  };
 
   function send(path: string, method: string, body: object, done?: () => void) {
     once(() => {

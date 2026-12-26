@@ -58,7 +58,7 @@ weekly dependency update requests.
 | `PATCH /api/v1/orders/:id` (`status`) | Admin, staff |
 | `GET /api/v1/items?page=1&limit=20` (returns `items` and `hasMore`) | Signed in |
 | `GET /api/v1/items/:id` | Signed in |
-| `POST /api/v1/items`, `PATCH` and `DELETE /api/v1/items/:id` | Admin, staff |
+| `POST /api/v1/items`, `PATCH` and `DELETE /api/v1/items/:id` (delete needs `?version=`) | Admin, staff |
 
 ## Still to do
 

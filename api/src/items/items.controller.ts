@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { Roles } from '../auth/auth.guard';
 import { Page } from '../common/page';
-import { IdParam, ItemEdit, ItemInput } from './item.dto';
+import { IdParam, ItemEdit, ItemInput, ItemVersion } from './item.dto';
 import { ItemsService } from './items.service';
 
 // Routes and who may use them. Database code is in items.service.ts
@@ -33,7 +33,7 @@ export class ItemsController {
 
   @Delete(':id')
   @Roles('ADMIN', 'STAFF')
-  remove(@Req() req: { user: { id: number } }, @Param() { id }: IdParam) {
-    return this.items.remove(req.user.id, id);
+  remove(@Req() req: { user: { id: number } }, @Param() { id }: IdParam, @Query() { version }: ItemVersion) {
+    return this.items.remove(req.user.id, id, version);
   }
 }

@@ -85,9 +85,14 @@ test('register, login, roles, logout', async () => {
   assert.equal(first.items.length, 1);
   assert.equal(first.hasMore, true);
   assert.equal((await call(path, { cookie, body: edit, method: 'PATCH' })).status, 409);
-  assert.equal((await call(path, { cookie, method: 'DELETE' })).status, 200);
+  // Delete needs the version too, so it cannot remove someone else's newer edit
+  assert.equal((await call(path, { cookie, method: 'DELETE' })).status, 400);
+  assert.equal((await call(`${path}?version=${made.version}`, { cookie, method: 'DELETE' })).status, 409);
+  assert.equal((await call(`${path}?version=${made.version + 1}`, { cookie, method: 'DELETE' })).status, 200);
+  assert.equal((await call(`${path}?version=0`, { cookie, method: 'DELETE' })).status, 404);
+  assert.equal((await call('items', { cookie, body: { ...item, name: 'a\u0000b' } })).status, 400);
   assert.equal((await call(path, { cookie })).status, 404);
-  assert.equal((await call('items/99999999999', { cookie, method: 'DELETE' })).status, 400);
+  assert.equal((await call('items/99999999999?version=0', { cookie, method: 'DELETE' })).status, 400);
   assert.equal((await call('auth/logout', { cookie, body: {} })).status, 200);
   assert.equal((await call('auth/me', { cookie })).status, 401);
 });
@@ -376,7 +381,12 @@ test('two-factor login, data export, account deletion and audit log', async () =
 
   const { secret } = await (await call('auth/2fa/setup', { cookie, body: { password } })).json();
   const step = Math.floor(Date.now() / 30_000);
-  assert.equal((await call('auth/2fa/enable', { cookie, body: { code: totp(secret, step) } })).status, 200);
+  const enabled = await call('auth/2fa/enable', { cookie, body: { code: totp(secret, step) } });
+  assert.equal(enabled.status, 200);
+  // Turning it on again must not hand out new backup codes without the password
+  const [first] = (await enabled.json()).codes;
+  const again = await call('auth/2fa/enable', { cookie, body: { code: first } });
+  assert.equal(again.status, 400);
   assert.equal((await signIn()).status, 401);
   assert.equal((await signIn(totp(secret, step))).status, 401); // a used code is refused
   assert.equal((await signIn(totp(secret, step + 1))).status, 200);

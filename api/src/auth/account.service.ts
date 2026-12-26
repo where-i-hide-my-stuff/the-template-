@@ -49,6 +49,7 @@ export class AccountService {
 
   async enable(id: number, code: string) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id } });
+    if (user.totpEnabled) throw new BadRequestException('Two-factor login is already on');
     if (!(await this.useCode(user, code))) throw new BadRequestException('Wrong code');
     const codes = Array.from({ length: 8 }, () => randomBytes(5).toString('hex'));
     await this.db.user.update({ where: { id }, data: { totpEnabled: true, backupCodes: codes.map(sha256) } });

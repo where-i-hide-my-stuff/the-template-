@@ -1,13 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { maxPriceCents } from '../common/money';
-import { IsInt, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsInt, IsString, Max, MaxLength, Min, MinLength, NotContains } from 'class-validator';
 
 export class ItemInput {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(1)
   @MaxLength(100)
+  @NotContains('\u0000') // PostgreSQL cannot store it
   @ApiProperty()
   name: string;
 
@@ -21,6 +22,15 @@ export class ItemInput {
 export class ItemEdit extends ItemInput {
   @IsInt()
   @Min(0)
+  @ApiProperty()
+  version: number;
+}
+
+export class ItemVersion {
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
   @ApiProperty()
   version: number;
 }

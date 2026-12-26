@@ -42,10 +42,13 @@ export class ItemsService {
     });
   }
 
-  remove(actorId: number, id: number) {
+  remove(actorId: number, id: number, version: number) {
     return this.db.$transaction(async (tx) => {
-      const { count } = await tx.item.deleteMany({ where: { id } });
-      if (!count) throw new NotFoundException();
+      const { count } = await tx.item.deleteMany({ where: { id, version } });
+      if (!count) {
+        if (!(await tx.item.findUnique({ where: { id } }))) throw new NotFoundException();
+        throw new ConflictException('Item was changed or deleted. Reload and try again.');
+      }
       await audit(tx, 'item.deleted', actorId, id);
       return { ok: true };
     });
