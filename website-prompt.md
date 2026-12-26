@@ -1,6 +1,6 @@
 # Website prompt for the Business Template
 
-**How to use it:** replace the sample in section 1 with your business, attach your logo and photos, then give this file to an AI that can open and run the project (for example Claude Code). Project: https://github.com/where-i-hide-my-stuff/the-template-
+**How to use it:** fill in what you know in section 1 (leave the rest empty, the AI will ask), attach your logo and photos, then give this file to an AI that can open and run the project (for example Claude Code). Project: https://github.com/where-i-hide-my-stuff/the-template-
 
 ---
 
@@ -18,27 +18,40 @@ The backend is finished: work only in `web/`. If you think it must change, stop 
 6. Movement explains something.
 7. 3D stays simple: few shapes, good textures, fast.
 
-## 1. Brief (sample: replace every line with my real business)
+## 1. Brief (I fill this in; an empty line means "ask me")
 
-**SAMPLE BUSINESS, invented for a demo.** You may use these facts to build and test. Show a small "Demo shop" note on every page. Before a real launch, replace them all and remove the note.
+**Business**
 
-- Business name, and what it sells in one sentence: Hajar Soap, olive oil soap bars made by hand in small batches.
-- Country, city, delivery area: Lebanon, Tripoli. Delivery in Tripoli and El Mina.
-- Main action (order, contact or visit): order.
-- Languages and currency: Arabic (first) and English, USD.
-- Address, phone, hours, delivery cost and time, refund rules: address and phone `[PLACEHOLDER]`; Monday to Saturday, 9:00 to 17:00; delivery $2, in 1 to 2 days; unopened bars can be returned within 7 days.
-- Typical customer, and when they need this: a parent, about 35, who buys soap for the whole home and small gifts for visits, on a phone in the evening.
-- Why they choose us, and the hassle we remove: a short ingredient list they can read, bars left to dry for 6 months so they last longer, and no trip to the old market.
-- Three doubts before buying: Is it really olive oil? (Show the full ingredients: olive oil, water, lye, sea salt; laurel oil or dried herbs where the name says so.) Will the smell be strong? (The plain bar has no added scent.) What if I do not like it? (The return rule.)
-- Real proof (reviews with permission, years open, numbers): no reviews yet, so show none. Use the ingredients, the 6 months of drying and how the soap is made.
-- Style in three words, and sites I like: calm, solid, handmade. Sites: propose.
-- Logo, colors, real photos: propose the logo and colors. No photos yet: design with type, color and simple drawings, and list the photos to take. Idea to explore: the stamp pressed into each bar and the tall towers of drying soap.
-- Styling tool (Tailwind or Bootstrap): ask me.
-- 3D (what it shows, and where): ask me.
-- Animation (calm, normal or lively): ask me.
-- Test items: Plain Olive Oil Bar $3.00, Laurel Bar $4.50, Sea Salt Bar $4.00, Thyme Bar $4.00, Box of 3 Plain Bars $8.00, Gift Box of 6 Bars $20.00.
+- Name:
+- What it sells, in one sentence:
+- Products and prices:
+- Country, city, delivery area:
+- Address, phone, email, opening hours:
+- Delivery cost and time, refund rules:
+- Languages and currency:
 
-Make no health or skin claims.
+**Customer**
+
+- Typical customer, and when they need this:
+- Why they choose us, and the hassle we remove:
+- Three doubts before buying:
+- Real proof (reviews with permission, years open, numbers):
+- Main action (order, contact or visit):
+
+**Design**
+
+- Style in three words:
+- Websites I like, and why:
+- Brand colors and fonts:
+- Logo, photos, 3D files (attach):
+- Tailwind or Bootstrap:
+- 3D (what it shows, and where):
+- Animation (calm, normal or lively):
+
+**Anything else**
+
+- Pages I want:
+- What I do not want, or must not claim:
 
 **Ask me first.** Before step 1, send one message with short numbered questions in simple words. Give 2 or 3 choices for each and mark the one you recommend, so I can answer "1A, 2B" or "all recommended". Skip only what I already answered above. Ask about:
 
@@ -90,7 +103,7 @@ From step 2, look at your own screenshots at 360 and 1440px, run the screen chec
 
 **Arabic or a second language**
 
-- An item has one name field. Save both names in it (`صابون الغار | Laurel Bar`, 100 characters in total) and show the right half. Emails and orders show both.
+- An item has one name field. Save both names in it (`Arabic name | English name`, 100 characters in total) and show the right half. Emails and orders show both.
 - Server messages are English only. Keep a translation list in `web/`, with a general message for unknown ones.
 - The phone field accepts only the digits 0-9. Change ٠-٩ to 0-9 before sending.
 - Customer emails follow the browser's language, not the site's. Send the chosen language as `Accept-Language` in `api()`.
