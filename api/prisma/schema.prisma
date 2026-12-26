@@ -102,3 +102,16 @@ model AuditLog {
   targetId  Int
   createdAt DateTime @default(now())
 }
+
+// Emails waiting to be sent, so a restart does not lose them. The text is encrypted.
+model Email {
+  id        Int      @id @default(autoincrement())
+  to        String
+  subject   String
+  text      String
+  attempts  Int      @default(0)
+  nextTryAt DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([nextTryAt])
+}

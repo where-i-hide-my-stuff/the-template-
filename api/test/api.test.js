@@ -337,6 +337,28 @@ test('cleanup removes expired links and old audit entries only', async () => {
   assert.equal(await db().authToken.count({ where: { userId: me.id } }), 0);
 });
 
+test('a failed email is saved, encrypted, and sent after a restart', async () => {
+  const { MailService } = require('../dist/mail/mail.service');
+  const to = `queue-${Date.now()}@example.com`;
+  const sent = [];
+  const before = new MailService(db());
+  before.transport = { sendMail: () => Promise.reject(new Error('service down')) };
+  await before.queue(to, 'Reset', 'secret-link');
+  const saved = await db().email.findFirst({ where: { to } });
+  assert.equal(saved.attempts, 1);
+  assert.ok(!saved.text.includes('secret-link'));
+  // A new service, as after a restart, finds it in the database
+  await db().email.update({ where: { id: saved.id }, data: { nextTryAt: new Date(0) } });
+  const after = new MailService(db());
+  after.transport = { sendMail: async (mail) => sent.push(mail) };
+  await Promise.all([after.processDue(), after.processDue()]);
+  assert.deepEqual(
+    sent.map((mail) => mail.text),
+    ['secret-link'],
+  );
+  assert.equal(await db().email.count({ where: { to } }), 0);
+});
+
 test('every request has an id', async () => {
   const sent = await call('nope', { headers: { 'X-Request-Id': 'abc-123' } });
   assert.equal(sent.headers.get('x-request-id'), 'abc-123');

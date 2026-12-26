@@ -78,3 +78,32 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
       - name: Look for risky code
         run: docker run --rm -v "$PWD:/src" semgrep/semgrep:1.180.0 semgrep scan --config p/default --error --metrics=off
+
+  # Only for main, and only when every check above passed
+  staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [check, docker, backup, scan]
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency: staging
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Publish the image
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Image names are lowercase and cannot end in - _ or .
+          image="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]' | sed 's/[-_.]*$//')"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build -t "$image:$GITHUB_SHA" -t "$image:staging" .
+          docker push "$image:$GITHUB_SHA"
+          docker push "$image:staging"
+      - name: Tell the staging host to update
+        env:
+          HOOK: ${{ secrets.STAGING_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "::notice::No STAGING_DEPLOY_HOOK yet: image published, nothing deployed"; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null

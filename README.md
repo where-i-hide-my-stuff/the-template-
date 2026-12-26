@@ -204,6 +204,20 @@ Customers and contact history, orders (save each order and its lines in one tran
 payments, appointment booking, multiple branches, business settings, uploads,
 caching and background jobs, passkeys.
 
+## Staging and deployment
+
+After all checks pass on `main`, CI publishes a Docker image to GitHub's registry (`ghcr.io`),
+tagged with the commit and `staging`. To deploy it automatically:
+
+1. On your host, create a staging app that runs the `:staging` image, with its own database and secrets.
+2. In the GitHub repository, add the host's deploy hook as the secret `STAGING_DEPLOY_HOOK`.
+3. For production, make a second app that runs the `:production` image, and add `PRODUCTION_DEPLOY_HOOK`.
+
+To release, open Actions, choose "Deploy to production" and give the commit you tested on staging.
+The same image is deployed; it is not built again. Database migrations run when it starts.
+
+To go back, run it again with the older commit. This brings back the code only, not the database.
+
 ## Going back after a bad update
 
 1. Back up the database before every update (`npm run db:backup`, or your host's backup).
@@ -218,6 +232,11 @@ Never edit a migration that already ran. Fix it with a new one.
 Each order is sent with a `requestId` (a new UUID). Sending the same one again returns the first
 order, so a double click or a retry cannot order twice. "Paid" is set by staff; with online
 payment, set it only from the payment company's signed confirmation.
+
+## Email delivery
+
+Emails are saved in the database until they are sent, so a restart does not lose them.
+A failed email is tried again for about 2.5 hours, then dropped and logged.
 
 ## Lost authenticator
 

@@ -1,0 +1,35 @@
+name: Deploy to production
+# Started by hand. To go back to an older version, run it again with that version's commit
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA that already passed on staging
+        required: true
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: production
+    steps:
+      - name: Mark the tested image as production
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          echo "$COMMIT" | grep -Eq '^[0-9a-f]{40}$' || { echo "Give the full 40-character commit SHA"; exit 1; }
+          image="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]' | sed 's/[-_.]*$//')"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker pull "$image:$COMMIT"
+          docker tag "$image:$COMMIT" "$image:production"
+          docker push "$image:production"
+      - name: Tell the production host to update
+        env:
+          HOOK: ${{ secrets.PRODUCTION_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "Set the PRODUCTION_DEPLOY_HOOK secret first"; exit 1; fi
+          curl -fsS -X POST "$HOOK" > /dev/null
