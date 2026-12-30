@@ -26,7 +26,7 @@ export function AuditLog() {
 
 function Entries() {
   const [error, setError] = useState('');
-  const { items, hasMore, page, setPage } = usePages<Entry>('users/audit', setError);
+  const { items, hasMore, page, next, previous } = usePages<Entry>('users/audit', setError);
   return (
     <>
       <ul>
@@ -37,8 +37,8 @@ function Entries() {
           </li>
         ))}
       </ul>
-      {page > 1 && <button onClick={() => setPage(page - 1)}>Previous</button>}
-      {hasMore && <button onClick={() => setPage(page + 1)}>Next</button>}
+      {page > 1 && <button onClick={previous}>Previous</button>}
+      {hasMore && <button onClick={next}>Next</button>}
       {error && <p role="alert">{error}</p>}
     </>
   );

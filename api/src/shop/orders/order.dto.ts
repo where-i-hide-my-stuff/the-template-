@@ -14,7 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Text } from '../common/text';
+import { Text } from '../../common/text';
 
 export class OrderLineInput {
   @IsInt()
@@ -78,13 +78,4 @@ export class OrderStatusInput {
   @IsIn([OrderStatus.PAID, OrderStatus.DELIVERED, OrderStatus.CANCELLED])
   @ApiProperty({ enum: [OrderStatus.PAID, OrderStatus.DELIVERED, OrderStatus.CANCELLED] })
   status: OrderStatus;
-}
-
-export class OrderId {
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(2147483647)
-  @ApiProperty()
-  id: number;
 }

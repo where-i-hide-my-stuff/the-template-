@@ -1,9 +1,9 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { api } from './api';
+import { api } from '../api';
 import { money } from './money';
 import { requestId } from './requestId';
-import { useBusy } from './useBusy';
-import { usePages } from './usePages';
+import { useBusy } from '../useBusy';
+import { usePages } from '../usePages';
 
 type Order = {
   id: number;
@@ -18,16 +18,24 @@ type Order = {
   paymentMethod?: string;
   paymentReference?: string;
 };
+// One product in the order form
+type Row = { key: number; itemId: string; quantity: string };
+const emptyRow = (key: number): Row => ({ key, itemId: '', quantity: '1' });
+const maxRows = 50; // the same limit as the API
+
 const details = ['customerName', 'phone', 'address', 'note', 'paymentReference'] as const;
-type Item = { id: number; name: string };
+type Item = { id: number; name: string; priceCents: number };
 
 export function Orders({ isStaff }: { isStaff: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
   const [error, setError] = useState('');
   const [placed, setPlaced] = useState('');
+  const [rows, setRows] = useState([emptyRow(0)]);
+  const nextKey = useRef(1);
+  const addButton = useRef<HTMLButtonElement>(null);
   // Where to send a transfer; empty when only cash is accepted
   const [transfer, setTransfer] = useState('');
-  const { items: orders, hasMore, page, setPage, reload } = usePages<Order>('orders', setError);
+  const { items: orders, hasMore, page, next, previous, reload } = usePages<Order>('orders', setError);
   const fail = (e: Error) => setError(e.message);
   const [busy, once] = useBusy();
   // Kept until the order is saved, so trying again after a lost reply cannot order twice
@@ -39,12 +47,33 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
       .catch(() => {}); // Cash still works
   }, []);
 
+  // Only to show it before ordering. The server counts the real total from its own prices
+  const total = rows.reduce((sum, row) => {
+    const item = items.find(({ id }) => id === Number(row.itemId));
+    return sum + (item ? item.priceCents * Math.max(0, Number(row.quantity)) : 0);
+  }, 0);
+
+  // A different choice is a different order
+  function changeRows(next: Row[]) {
+    nextId.current = requestId();
+    setRows(next);
+  }
+  const change = (key: number, value: Partial<Row>) =>
+    changeRows(rows.map((row) => (row.key === key ? { ...row, ...value } : row)));
+
+  function removeRow(key: number) {
+    changeRows(rows.filter((row) => row.key !== key));
+    // The pressed button is gone, so the keyboard needs a new place
+    addButton.current?.focus();
+  }
+
   // The item list is read when the box is opened, so new items appear
   const loadItems = async () => {
     try {
       const all: Item[] = [];
-      for (let next = 1, more = true; more; next++) {
-        const data = await api<{ items: Item[]; hasMore: boolean }>(`items?page=${next}&limit=100`);
+      for (let more = true; more;) {
+        const start = all.length ? `after=${all[all.length - 1].id}` : 'page=1';
+        const data = await api<{ items: Item[]; hasMore: boolean }>(`items?${start}&limit=100`);
         all.push(...data.items);
         more = data.hasMore;
       }
@@ -71,12 +100,19 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
     e.preventDefault();
     const form = e.currentTarget;
     const data = new FormData(form);
-    const lines = [{ itemId: Number(data.get('item')), quantity: Number(data.get('quantity')) }];
+    // The same product in two rows is one line
+    const quantities = new Map<number, number>();
+    for (const row of rows) {
+      const itemId = Number(row.itemId);
+      quantities.set(itemId, (quantities.get(itemId) ?? 0) + Number(row.quantity));
+    }
+    const lines = [...quantities].map(([itemId, quantity]) => ({ itemId, quantity }));
     const delivery = Object.fromEntries(details.map((key) => [key, String(data.get(key) ?? '')]));
     const body = { ...delivery, paymentMethod: data.get('paymentMethod') ?? 'CASH', lines, requestId: nextId.current };
     send('orders', 'POST', body, (order) => {
       nextId.current = requestId();
       form.reset();
+      setRows([emptyRow(nextKey.current++)]);
       setPlaced(`Order #${order.id} placed.`);
     });
   }
@@ -96,17 +132,56 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
       {/* Staff mostly handle orders, so for them the form starts closed */}
       <details open={!isStaff}>
         <summary>New order</summary>
-        {/* A different choice is a different order */}
         <form onSubmit={create} onChange={() => (nextId.current = requestId())}>
-          <select name="item" aria-label="Item" required onFocus={loadItems}>
-            <option value="">Choose an item</option>
-            {items.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-          <input name="quantity" type="number" aria-label="Quantity" min={1} max={1000} defaultValue={1} required />
+          {rows.map((row, index) => {
+            const number = index ? ` ${index + 1}` : '';
+            return (
+              <div className="order-row" key={row.key}>
+                <select
+                  aria-label={`Item${number}`}
+                  required
+                  value={row.itemId}
+                  onFocus={loadItems}
+                  onChange={(e) => change(row.key, { itemId: e.target.value })}
+                >
+                  <option value="">Choose an item</option>
+                  {items.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {`${item.name} (${money(item.priceCents)})`}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  aria-label={`Quantity${number}`}
+                  min={1}
+                  max={1000}
+                  required
+                  value={row.quantity}
+                  onChange={(e) => change(row.key, { quantity: e.target.value })}
+                />
+                {rows.length > 1 && (
+                  <button
+                    type="button"
+                    className="quiet"
+                    aria-label={`Remove item ${index + 1}`}
+                    onClick={() => removeRow(row.key)}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            className="quiet"
+            ref={addButton}
+            disabled={rows.length >= maxRows}
+            onClick={() => changeRows([...rows, emptyRow(nextKey.current++)])}
+          >
+            Add another item
+          </button>
           <input name="customerName" aria-label="Your name" placeholder="Your name" maxLength={100} required />
           <input name="phone" type="tel" aria-label="Phone number" placeholder="Phone number" maxLength={20} required />
           <input name="address" aria-label="Delivery address" placeholder="Delivery address" maxLength={300} required />
@@ -126,6 +201,7 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
               />
             </>
           )}
+          {total > 0 && <p role="status">{`Total: ${money(total)}`}</p>}
           <button disabled={busy}>Place order</button>
         </form>
       </details>
@@ -169,8 +245,7 @@ export function Orders({ isStaff }: { isStaff: boolean }) {
           </li>
         ))}
       </ul>
-      {page > 1 && <button onClick={() => setPage(page - 1)}>Previous</button>}{' '}
-      {hasMore && <button onClick={() => setPage(page + 1)}>Next</button>}
+      {page > 1 && <button onClick={previous}>Previous</button>} {hasMore && <button onClick={next}>Next</button>}
     </section>
   );
 }

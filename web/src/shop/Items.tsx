@@ -1,10 +1,10 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { api } from './api';
-import { brand } from './brand';
+import { api, ApiError } from '../api';
+import { currency } from '../brand';
 import { money } from './money';
 import { pictureData } from './picture';
-import { useBusy } from './useBusy';
-import { usePages } from './usePages';
+import { useBusy } from '../useBusy';
+import { usePages } from '../usePages';
 
 type Item = { id: number; name: string; priceCents: number; version: number; imageVersion: number | null };
 
@@ -12,7 +12,7 @@ export function Items({ canEdit }: { canEdit: boolean }) {
   const [editing, setEditing] = useState<Item | null>(null);
   const [error, setError] = useState('');
   const [busy, once] = useBusy();
-  const { items, hasMore, page, setPage, reload } = usePages<Item>('items', setError);
+  const { items, hasMore, page, next, previous, reload } = usePages<Item>('items', setError);
   const nameField = useRef<HTMLInputElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
 
@@ -41,7 +41,7 @@ export function Items({ canEdit }: { canEdit: boolean }) {
     } catch (e) {
       const { message } = e as Error;
       setError(message);
-      if (message.startsWith('Item was changed')) {
+      if (e instanceof ApiError && e.code === 'ITEM_CHANGED') {
         setEditing(null);
         reload();
       }
@@ -119,8 +119,7 @@ export function Items({ canEdit }: { canEdit: boolean }) {
           </li>
         ))}
       </ul>
-      {page > 1 && <button onClick={() => setPage(page - 1)}>Previous</button>}{' '}
-      {hasMore && <button onClick={() => setPage(page + 1)}>Next</button>}
+      {page > 1 && <button onClick={previous}>Previous</button>} {hasMore && <button onClick={next}>Next</button>}
       {/* Closed until needed. Editing an item opens it */}
       {canEdit && (
         <details open={editing ? true : undefined}>
@@ -142,8 +141,8 @@ export function Items({ canEdit }: { canEdit: boolean }) {
               onKeyDown={(e) => ['e', 'E', '+', '-'].includes(e.key) && e.preventDefault()}
               min="0"
               max="10000000000"
-              aria-label={`Price (${brand.currency})`}
-              placeholder={`Price (${brand.currency})`}
+              aria-label={`Price (${currency})`}
+              placeholder={`Price (${currency})`}
               required
               defaultValue={editing ? editing.priceCents / 100 : ''}
             />

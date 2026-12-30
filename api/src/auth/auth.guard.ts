@@ -18,8 +18,9 @@ export type CurrentUser = { id: number; email: string; role: Role; twoFactor: bo
 export const Public = () => SetMetadata('public', true);
 export const Roles = (...roles: Role[]) => SetMetadata('roles', roles);
 
-const adminsNeed2fa = () => trueOrFalse('REQUIRE_ADMIN_2FA', process.env.NODE_ENV !== 'development');
-adminsNeed2fa(); // a wrong value stops the app at start
+// The setting is older than the rule for staff, so its name says only admin
+const staffNeed2fa = () => trueOrFalse('REQUIRE_ADMIN_2FA', process.env.NODE_ENV !== 'development');
+staffNeed2fa(); // a wrong value stops the app at start
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -61,15 +62,18 @@ export class AuthGuard implements CanActivate {
         .cookie('token', token, { ...cookie, maxAge: left * 1000 });
     }
 
-    // Admins without two-factor login count as customers, except on /api/v1/auth where they turn it on
-    const needsTwoFactor = adminsNeed2fa() && user.role === 'ADMIN' && !user.totpEnabled;
+    // Admins and staff without two-factor login count as customers, except on /api/v1/auth where they turn it on
+    const needsTwoFactor = staffNeed2fa() && user.role !== 'CUSTOMER' && !user.totpEnabled;
     const limited = needsTwoFactor && !req.path.startsWith('/api/v1/auth/');
     const role: Role = limited ? 'CUSTOMER' : user.role;
     const current: CurrentUser = { id: user.id, email: user.email, role, twoFactor: user.totpEnabled, needsTwoFactor };
     req.user = current;
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>('roles', targets);
     if (limited && roles && !roles.includes(role)) {
-      throw new ForbiddenException('Turn on two-factor login to use admin features');
+      throw new ForbiddenException({
+        code: 'TWO_FACTOR_REQUIRED',
+        message: 'Turn on two-factor login to use staff features',
+      });
     }
     return !roles || roles.includes(role);
   }

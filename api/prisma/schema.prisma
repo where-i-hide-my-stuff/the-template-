@@ -12,16 +12,6 @@ enum Role {
   CUSTOMER
 }
 
-model Item {
-  orderLines OrderLine[]
-  image      ItemImage?
-  id         Int      @id @default(autoincrement())
-  name       String
-  priceCents BigInt
-  version    Int      @default(0)
-  createdAt  DateTime @default(now())
-}
-
 model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique
@@ -37,7 +27,7 @@ model User {
   totpLastStep Int @default(0)
   backupCodes String[] @default([])
   tokens AuthToken[]
-  orders Order[]
+  orders Order[] // shop-only
   createdAt DateTime @default(now())
 }
 
@@ -60,11 +50,66 @@ model AuthToken {
   @@index([userId])
 }
 
+// Who did what. No relation to User, so entries stay when an account is removed.
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  action    String
+  actorId   Int
+  targetId  Int
+  createdAt DateTime @default(now())
+}
+
+// Emails waiting to be sent, so a restart does not lose them. The text is encrypted.
+model Email {
+  id        Int      @id @default(autoincrement())
+  to        String
+  subject   String
+  text      String
+  attempts  Int      @default(0)
+  nextTryAt DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([nextTryAt])
+}
+
+model ContactMessage {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String
+  message   String
+  createdAt DateTime @default(now())
+}
+
+// shop-only:start
+model Item {
+  orderLines OrderLine[]
+  image      ItemImage?
+  id         Int      @id @default(autoincrement())
+  name       String
+  priceCents BigInt
+  version    Int      @default(0)
+  createdAt  DateTime @default(now())
+}
+
+// Kept in the database, so pictures are part of every backup and work on any host
+model ItemImage {
+  itemId    Int      @id
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  type      String
+  data      Bytes
+  updatedAt DateTime @updatedAt
+}
+
 enum OrderStatus {
   NEW
   PAID
   DELIVERED
   CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
 }
 
 model Order {
@@ -100,48 +145,6 @@ model OrderLine {
   quantity   Int
 
   @@index([orderId])
+  @@index([itemId])
 }
-
-// Who did what. No relation to User, so entries stay when an account is removed.
-model AuditLog {
-  id        Int      @id @default(autoincrement())
-  action    String
-  actorId   Int
-  targetId  Int
-  createdAt DateTime @default(now())
-}
-
-// Emails waiting to be sent, so a restart does not lose them. The text is encrypted.
-model Email {
-  id        Int      @id @default(autoincrement())
-  to        String
-  subject   String
-  text      String
-  attempts  Int      @default(0)
-  nextTryAt DateTime @default(now())
-  createdAt DateTime @default(now())
-
-  @@index([nextTryAt])
-}
-
-enum PaymentMethod {
-  CASH
-  TRANSFER
-}
-
-// Kept in the database, so pictures are part of every backup and work on any host
-model ItemImage {
-  itemId    Int      @id
-  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  type      String
-  data      Bytes
-  updatedAt DateTime @updatedAt
-}
-
-model ContactMessage {
-  id        Int      @id @default(autoincrement())
-  name      String
-  email     String
-  message   String
-  createdAt DateTime @default(now())
-}
+// shop-only:end

@@ -5,6 +5,7 @@ import type { Response } from 'express';
 /**
  * Every error leaves the API in one shape:
  * { statusCode, code, message, requestId, errors? }   (errors lists each invalid field)
+ * A code never changes, so a website or app can show its own text for it
  */
 @Catch()
 export class ErrorFilter implements ExceptionFilter {
@@ -16,11 +17,14 @@ export class ErrorFilter implements ExceptionFilter {
     let status = 500;
     let message = 'Something went wrong';
     let errors: string[] | undefined;
+    let reason: string | undefined;
 
     if (error instanceof HttpException) {
       status = error.getStatus();
       const body = error.getResponse();
-      const detail = typeof body === 'string' ? body : (body as { message?: string | string[] }).message;
+      const { message: detail, code } =
+        typeof body === 'string' ? { message: body } : (body as { message?: string | string[]; code?: string });
+      reason = code;
       if (Array.isArray(detail)) {
         errors = detail;
         message = 'Invalid input';
@@ -41,6 +45,8 @@ export class ErrorFilter implements ExceptionFilter {
     }
 
     // Internal details are logged above and never sent to the client
-    res.status(status).json({ statusCode: status, code: HttpStatus[status] ?? 'ERROR', message, requestId, errors });
+    res
+      .status(status)
+      .json({ statusCode: status, code: reason ?? HttpStatus[status] ?? 'ERROR', message, requestId, errors });
   }
 }

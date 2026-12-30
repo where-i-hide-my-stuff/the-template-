@@ -13,7 +13,7 @@ import { PrismaService } from '../database/prisma.service';
 // Compared against when the email is unknown, so both cases take the same time
 const dummyHash = hash('not-a-real-password', 12);
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
-const badLink = () => new BadRequestException('This link is invalid or has expired');
+const badLink = () => new BadRequestException({ code: 'BAD_LINK', message: 'This link is invalid or has expired' });
 
 @Injectable()
 export class AuthService {
@@ -41,6 +41,8 @@ export class AuthService {
       if (!user.emailVerified && this.mail.verificationRequired) await this.sendVerification(user);
       else this.mail.send(address, ...texts().haveAccount());
     }
+    // The same answer for a new and a taken address
+    return { ok: true, confirmEmail: this.mail.verificationRequired };
   }
 
   // The password is asked again, so a link cannot activate an account that someone else created
@@ -52,7 +54,10 @@ export class AuthService {
     });
     if (!found) throw badLink();
     if (!(await compare(password, found.user.password))) {
-      throw new BadRequestException('Wrong password. Use "Forgot password" to set a new one.');
+      throw new BadRequestException({
+        code: 'WRONG_PASSWORD',
+        message: 'Wrong password. Use "Forgot password" to set a new one.',
+      });
     }
     await this.db.$transaction([
       this.db.user.update({ where: { id: found.userId }, data: { emailVerified: true } }),
@@ -98,7 +103,8 @@ export class AuthService {
 
   // Addresses of erased accounts must stay free
   private refuseReserved(email: string) {
-    if (email.endsWith('@deleted.invalid')) throw new BadRequestException('This email cannot be used');
+    if (email.endsWith('@deleted.invalid'))
+      throw new BadRequestException({ code: 'EMAIL_NOT_ALLOWED', message: 'This email cannot be used' });
   }
 
   // Nothing changes until the link sent to the new address is confirmed
@@ -106,7 +112,8 @@ export class AuthService {
     const address = newEmail.toLowerCase();
     this.refuseReserved(address);
     const user = await this.db.user.findUniqueOrThrow({ where: { id } });
-    if (!(await compare(password, user.password))) throw new BadRequestException('Password is incorrect');
+    if (!(await compare(password, user.password)))
+      throw new BadRequestException({ code: 'WRONG_PASSWORD', message: 'Password is incorrect' });
     // Same answer when the address is taken, so nobody can find out who has an account
     if (await this.db.user.findUnique({ where: { email: address } })) {
       this.mail.send(address, ...texts().addressTaken());
@@ -123,7 +130,8 @@ export class AuthService {
       include: { user: true },
     });
     if (!found?.newEmail || found.user.disabled) throw badLink();
-    if (!(await compare(password, found.user.password))) throw new BadRequestException('Password is incorrect');
+    if (!(await compare(password, found.user.password)))
+      throw new BadRequestException({ code: 'WRONG_PASSWORD', message: 'Password is incorrect' });
     const email = found.newEmail;
     await this.db.$transaction(async (tx) => {
       const { count } = await tx.authToken.deleteMany({ where: { id: found.id } });
@@ -176,18 +184,24 @@ export class AuthService {
       if (user && !ok && !paused) await this.failed(user.id);
       if (user) await audit(this.db, 'login.failed', user.id);
       this.log.warn(`login failed user=${user?.id ?? 'unknown'}`);
-      throw new UnauthorizedException('Incorrect email or password');
+      throw new UnauthorizedException({ code: 'WRONG_LOGIN', message: 'Incorrect email or password' });
     }
     if (!user.emailVerified && this.mail.verificationRequired) {
       await this.sendVerification(user);
-      throw new ForbiddenException('Confirm your email first. We sent you a new link.');
+      throw new ForbiddenException({
+        code: 'EMAIL_NOT_CONFIRMED',
+        message: 'Confirm your email first. We sent you a new link.',
+      });
     }
     if (user.totpEnabled && !(await this.account.useCode(user, code))) {
       if (code) {
         await this.failed(user.id);
         await audit(this.db, 'login.failed', user.id);
       }
-      throw new UnauthorizedException('Enter a new 6-digit code from your authenticator app');
+      throw new UnauthorizedException({
+        code: 'CODE_NEEDED',
+        message: 'Enter a new 6-digit code from your authenticator app',
+      });
     }
     await this.db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
     await audit(this.db, 'login', user.id);
@@ -217,7 +231,7 @@ export class AuthService {
     const user = await this.db.user.findUniqueOrThrow({ where: { id } });
     // 400, not 401: the person is signed in, only the typed password is wrong
     if (!(await compare(currentPassword, user.password)))
-      throw new BadRequestException('Current password is incorrect');
+      throw new BadRequestException({ code: 'WRONG_PASSWORD', message: 'Current password is incorrect' });
     const updated = await this.db.user.update({
       where: { id },
       data: { password: await hash(newPassword, 12), tokenVersion: { increment: 1 } },

@@ -16,7 +16,8 @@
     "test": "npm test -w api && npm test -w web",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "new-project": "node scripts/new-project.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

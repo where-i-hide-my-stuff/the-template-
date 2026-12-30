@@ -1,5 +1,4 @@
 import 'reflect-metadata';
-import './common/money';
 import { Controller, Get, Module, ValidationPipe } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -9,7 +8,6 @@ import cookieParser from 'cookie-parser';
 import { json as jsonBody } from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { Public } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
@@ -18,12 +16,12 @@ import { PrismaService } from './database/prisma.service';
 import { ContactModule } from './contact/contact.module';
 import { MailModule } from './mail/mail.module';
 import { useRequestLanguage } from './mail/texts';
-import { CleanupService } from './common/cleanup.service';
+import { CommonModule } from './common/common.module';
 import { ErrorFilter } from './common/error.filter';
-import { ItemsModule } from './items/items.module';
-import { OrdersModule } from './orders/orders.module';
 import { requestLog } from './common/request-log';
 import { wholeNumber } from './common/settings';
+import { serveWebsite } from './common/website';
+import { ShopModule } from './shop/shop.module'; // shop-only
 import { UsersModule } from './users/users.module';
 
 const development = process.env.NODE_ENV === 'development';
@@ -51,16 +49,16 @@ class HealthController {
     // Every route: this many requests per minute per IP. Sensitive routes set lower limits
     ThrottlerModule.forRoot([{ limit: wholeNumber('RATE_LIMIT', 100, 1), ttl: 60_000 }]),
     DatabaseModule,
+    CommonModule,
     MailModule,
     AuthModule,
     UsersModule,
     // Add new feature modules here
-    ItemsModule,
-    OrdersModule,
     ContactModule,
+    ShopModule, // shop-only
   ],
   controllers: [HealthController],
-  providers: [CleanupService, { provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 class AppModule {}
 
@@ -71,6 +69,11 @@ export async function createApp() {
   app.setGlobalPrefix('api/v1');
   app.use(requestLog);
   app.use(helmet());
+  // Answers can hold personal data, so nothing on the way keeps a copy. A route can set its own rule
+  app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   // CSRF defense: changes must be JSON and, when a browser sends Origin, come from our site
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
@@ -82,12 +85,12 @@ export async function createApp() {
   });
   app.use(cookieParser());
   // Request bodies are small, except picture uploads
-  app.use('/api/v1/items/:id/image', jsonBody({ limit: '3mb' }));
+  app.use('/api/v1/items/:id/image', jsonBody({ limit: '3mb' })); // shop-only
   app.use(jsonBody());
   app.use(useRequestLanguage);
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new ErrorFilter());
-  if (!development) serveWebsite(app);
+  if (!development) serveWebsite(app, join(__dirname, '../../web/dist'));
   // The API documentation is for developers, so it is off in production
   if (development) serveDocs(app);
   app.enableShutdownHooks();
@@ -107,16 +110,5 @@ function serveDocs(app: NestExpressApplication) {
         return request;
       },
     },
-  });
-}
-
-// In production the API also serves the built frontend (web/dist)
-function serveWebsite(app: NestExpressApplication) {
-  const dist = join(__dirname, '../../web/dist');
-  if (!existsSync(dist)) return;
-  app.useStaticAssets(dist);
-  app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.method !== 'GET' || /^\/api(\/|$)/i.test(req.path) || !req.accepts('html')) return next();
-    res.sendFile(join(dist, 'index.html'));
   });
 }

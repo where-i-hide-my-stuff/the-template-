@@ -6,7 +6,7 @@ type Row = Pick<User, 'email' | 'role'> & { id: number; disabled: boolean };
 
 export function Users({ myEmail }: { myEmail: string }) {
   const [error, setError] = useState('');
-  const { items: users, hasMore, page, setPage, reload } = usePages<Row>('users', setError);
+  const { items: users, hasMore, page, next, previous, reload } = usePages<Row>('users', setError);
 
   function change(user: Row, changes: Partial<Pick<Row, 'role' | 'disabled'>>, question: string) {
     if (!confirm(question)) return;
@@ -51,8 +51,8 @@ export function Users({ myEmail }: { myEmail: string }) {
           </li>
         ))}
       </ul>
-      {page > 1 && <button onClick={() => setPage(page - 1)}>Previous</button>}
-      {hasMore && <button onClick={() => setPage(page + 1)}>Next</button>}
+      {page > 1 && <button onClick={previous}>Previous</button>}
+      {hasMore && <button onClick={next}>Next</button>}
       {error && <p role="alert">{error}</p>}
     </section>
   );

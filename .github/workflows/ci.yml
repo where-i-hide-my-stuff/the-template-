@@ -8,6 +8,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       db:
         image: postgres:17
@@ -39,6 +40,7 @@ jobs:
 
   docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build -t app .
@@ -54,8 +56,35 @@ jobs:
           timeout 90 sh -c 'until curl -fs http://localhost:3000/api/v1/health; do sleep 2; done' || { docker logs app; exit 1; }
           curl -fs -H 'Accept: text/html' http://localhost:3000/ | grep -q 'id="root"'
 
+  # template-only:start
+  # A new project without the shop must work too
+  new-project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm run new-project -- ../plain "Plain" --no-shop
+      - name: Check the new project
+        working-directory: ../plain
+        run: |
+          npm ci
+          npm run db:up
+          timeout 60 sh -c 'until docker compose exec -T db pg_isready -h 127.0.0.1 -U app; do sleep 2; done'
+          npm run lint
+          npm run format:check
+          npm run build
+          npm run db:setup
+          npm test
+          cd api && npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+  # template-only:end
+
   backup:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Back up and restore the database
@@ -71,6 +100,7 @@ jobs:
 
   scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,8 +113,10 @@ jobs:
   # Only for main, and only when every check above passed
   staging:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, docker, backup, scan]
+    # new-project is a check of the template itself
+    needs: [check, docker, new-project, backup, scan]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment: staging
     concurrency: staging
     permissions:

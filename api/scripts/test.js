@@ -1,5 +1,6 @@
 // One command for tests: prepares a separate test database, builds, then runs them
 const { execSync } = require('node:child_process');
+const { rmSync } = require('node:fs');
 
 try {
   process.loadEnvFile('../.env');
@@ -28,8 +29,11 @@ const run = (command) => execSync(command, { stdio: 'inherit', env });
 try {
   run('npx prisma generate');
   run('npx prisma migrate deploy');
+  // Without files of an earlier build
+  rmSync('dist', { recursive: true, force: true });
   run('npx tsc');
-  run('node --test test/api.test.js test/unit.test.js');
+  // One file at a time: they share the database
+  run('node --test --test-concurrency=1 "test/*.test.js"');
 } catch {
   process.exit(1);
 }

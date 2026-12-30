@@ -1,11 +1,23 @@
 # Business Template
 
-A base for business web apps (shops, restaurants, repair shops, small services).
-The goal: the backend is ready to reuse, and each new project mainly needs its own
-frontend and business features.
+A general backend for business websites, with a simple website on top. Take it, give it a name,
+and add what the business needs.
 
 **Stack:** React, TypeScript and Vite · NestJS REST API · PostgreSQL 17 and Prisma ·
 npm workspaces, Docker Compose, Node test runner
+
+<!-- template-only:start -->
+## Start a new project
+
+Needs Node 22.18 or newer, Git and Docker. In this folder:
+
+    npm run new-project -- ../my-clinic "My Clinic" --no-shop
+
+Leave out `--no-shop` for a business that sells things: then items and orders are included.
+
+This makes a new folder with its own name, secrets, admin password and database port. It prints the next
+steps. This template is not changed. In the new `.env`, set `ADMIN_EMAIL` to your own address before `npm run db:setup`.
+<!-- template-only:end -->
 
 ## Getting started
 
@@ -21,11 +33,10 @@ In `.env`, set `JWT_SECRET` (32+ random characters), `ADMIN_EMAIL` and
     npm run db:setup
     npm run dev
 
-Open http://localhost:5173. If port 5432 is taken, change it in both
+Open http://localhost:5173. If the database port is taken, change it in both
 `docker-compose.yml` and `DATABASE_URL`.
 
-For a new project offline, copy the folder without `node_modules` and run `npm ci --offline`.
-The packages and database image must have been downloaded once before.
+Offline, use `npm ci --offline`. The packages and database image must have been downloaded once before.
 
 ## What is in the template
 
@@ -35,11 +46,13 @@ two-factor login with backup codes, data export, account deletion, admin user ma
 **Security:** roles checked on the server, routes locked by default, bcrypt, secure cookies, CSRF checks,
 input validation, security headers, rate limits, account pause after wrong passwords, audit log.
 
-**Shop basics:** item pictures, orders with delivery and payment details, order emails, contact form,
-emails in English and Arabic.
+**Messages:** contact form, emails in English and Arabic, saved until they are sent.
 
-**Data:** migrations, items example, orders example with owner checks and transactions,
-database timeouts, backup and restore commands.
+<!-- shop-only:start -->
+**Shop:** items with pictures, orders with delivery and payment details, order emails.
+<!-- shop-only:end -->
+
+**Data:** migrations, long lists in pages, rules in the database, database timeouts, backup and restore commands.
 
 **Running it:** versioned API (`/api/v1`), one error format, request logs with IDs, health check,
 API documentation in development, Dockerfile, CI (lint, build, tests, audit, secret and code scans),
@@ -57,6 +70,12 @@ weekly dependency update requests.
 | `GET /api/v1/health` | Anyone |
 | `POST /api/v1/auth/verify`, `/forgot`, `/reset`, `/email/confirm` | Anyone |
 | `POST /api/v1/auth/email` (change email) | Signed in |
+| `POST /api/v1/contact` | Anyone |
+| `GET /api/v1/contact`, `DELETE /api/v1/contact/:id` | Admin, staff |
+
+<!-- shop-only:start -->
+| Shop route | Access |
+|---|---|
 | `POST /api/v1/orders/:id/cancel` | Owner, while new |
 | `GET`, `POST /api/v1/orders`, `GET /api/v1/orders/:id` | Signed in (own orders; staff see all) |
 | `PATCH /api/v1/orders/:id` (`status`) | Admin, staff |
@@ -65,16 +84,15 @@ weekly dependency update requests.
 | `GET /api/v1/orders/payment-info` | Signed in |
 | `GET /api/v1/items/:id/image` | Anyone |
 | `PUT` (`data`: base64 JPEG, PNG or WebP, up to 2 MB), `DELETE /api/v1/items/:id/image` | Admin, staff |
-| `POST /api/v1/contact` | Anyone |
-| `GET /api/v1/contact`, `DELETE /api/v1/contact/:id` | Admin, staff |
 | `POST /api/v1/items`, `PATCH` and `DELETE /api/v1/items/:id` (delete needs `?version=`) | Admin, staff |
+<!-- shop-only:end -->
 
 ## Still to do
 
 **Now**
 - [ ] Check that CI is green in the Actions tab
 - [ ] Review the Dependabot updates (`actions/checkout` and `actions/setup-node`) and merge them if CI passes
-- [ ] Click through every screen: register, verify email, reset password, two-factor login, users, items, orders
+- [ ] Click through every screen: register, verify email, reset password, two-factor login, users, messages
 - [ ] Send a real email with your SMTP service
 - [ ] Delete the old `fixes-from-list` branch if nothing else needs it
 
@@ -90,26 +108,33 @@ weekly dependency update requests.
 
 ## Adding a feature
 
-Copy the items example:
+`api/src/contact/` is a small example.
+<!-- shop-only:start -->
+`api/src/shop/` is a larger one: records with an owner, pictures, and changes that belong together.
+<!-- shop-only:end -->
 
 1. Add a model to `schema.prisma` and a migration. Migrations run in alphabetical order, and `10_` comes before
-   `1_`: name the next ones `a01_...`, `a02_...`.
-2. Copy the `api/src/items/` folder: module, controller (routes and roles),
-   service (database code) and DTO (input rules).
+   `1_`: name the next ones `a05_...`, `a06_...`.
+2. Make a folder in `api/src/`: module, controller (routes and roles), service (database code) and
+   DTO (input rules).
 3. Add the new module to `app.ts`.
-4. Add a screen like `web/src/Items.tsx`, and a test.
+4. Does it keep personal data, or need a daily job? Say so in `Features`, as `contact.data.ts` does.
+   Then "download my data", account deletion and the daily cleanup include it.
+5. Add a screen in `web/src/Dashboard.tsx`, and a test. A page with its own address also goes in the list in
+   `api/src/common/website.ts`, or it answers 404.
 
 Limit a route or a controller with `@Roles(...)`. When users own records, check
 ownership on every read and change.
 
-    api/src/auth       sign-in and roles
-    api/src/users      user management
-    api/src/orders     example with owned records
-    api/src/mail       sending email, and its texts in English and Arabic
-    api/src/contact    contact form messages
-    api/src/items      example feature
-    api/src/database   database connection
-    api/src/common     shared helpers
+The general parts never use code of a feature. A test checks this, so a feature can always be removed.
+
+    api/src/auth       general: sign-in and roles
+    api/src/users      general: user management
+    api/src/mail       general: sending email, and its texts in English and Arabic
+    api/src/database   general: database connection
+    api/src/common     general: shared helpers
+    api/src/contact    feature: contact form messages
+    api/src/shop       feature: items and orders (shop-only)
     api/prisma     database schema and migrations
     api/test       API tests
     web/src        frontend code
@@ -144,9 +169,16 @@ One server serves both the API and the built website. Put it behind HTTPS: the l
 | `PORT` | Only if your host does not set it (default 3000) |
 | `TRUST_PROXY` | Number of proxies in front, usually `1` |
 | `SMTP_URL`, `MAIL_FROM` | From your email service. Needed, unless `REQUIRE_EMAIL_VERIFICATION=false` |
-| `ORDER_EMAIL`, `CONTACT_EMAIL` | Who hears about new orders and messages (default: `ADMIN_EMAIL`) |
+| `CONTACT_EMAIL` | Who hears about new messages (default: `ADMIN_EMAIL`) |
+| `MAIL_LANGUAGE` | `en` or `ar`, for emails to the business |
+
+<!-- shop-only:start -->
+| Shop setting | Value |
+|---|---|
+| `ORDER_EMAIL` | Who hears about new orders (default: `ADMIN_EMAIL`) |
 | `PAYMENT_TRANSFER_INSTRUCTIONS` | Where to send a transfer. Empty means cash on delivery only |
-| `CURRENCY`, `MAIL_LANGUAGE` | For emails: for example `USD`, and `en` or `ar` for emails to the business |
+| `CURRENCY` | For emails, for example `USD` |
+<!-- shop-only:end -->
 
 Create the first admin with `node --env-file-if-exists=.env api/dist/seed.js`
 (needs `ADMIN_EMAIL` and `ADMIN_PASSWORD`).
@@ -168,15 +200,27 @@ confirm a new account. Set them from any email service, or set
 
 ## Records that belong to a user
 
-Copy `api/src/orders/`: take the owner from the signed-in user (never from the request),
+Take the owner from the signed-in user (never from the request),
 filter every read and change by owner, and use `$transaction` when several rows must
-be saved together. The orders screen is `web/src/Orders.tsx`.
+be saved together. Someone else's record answers 404.
+
+<!-- shop-only:start -->
+Example: `api/src/shop/orders/` and `web/src/shop/Orders.tsx`.
+<!-- shop-only:end -->
 
 ## Errors
 
 Every error has the same shape; `errors` appears only for invalid input:
 
     { "statusCode": 400, "code": "BAD_REQUEST", "message": "Invalid input", "requestId": "...", "errors": ["email must be an email"] }
+
+A known problem has its own `code`, such as `WRONG_LOGIN` or `BAD_LINK`. Codes stay the same when the
+text changes, so use them to translate messages.
+
+## Long lists
+
+Every list answers with `items` and `hasMore`. For the next page send the id of the last row:
+`?after=120&limit=20`. This stays fast in long lists. `?page=2` also works, and gets slower on late pages.
 
 ## Backups
 
@@ -240,8 +284,12 @@ To go back, run it again with the older commit. This brings back the code only, 
 3. If a migration damaged data, stop the app, restore the backup, then run the previous version.
    Data saved after the backup is lost, so update at a quiet time.
 
+If a migration stopped halfway because of old data, nothing of it was saved. Correct the data, run
+`npx prisma migrate resolve --rolled-back <migration name>` in `api`, then deploy again.
+
 Never edit a migration that already ran. Fix it with a new one.
 
+<!-- shop-only:start -->
 ## Orders and duplicates
 
 Each order is sent with a `requestId` (a new UUID). Sending the same one again returns the first
@@ -251,6 +299,7 @@ payment, set it only from the payment company's signed confirmation.
 Staff move an order from new to paid to delivered. A cash order can go straight to delivered, because
 the money is collected at the door. A delivered order cannot be changed. An account with a new or paid
 order cannot be deleted, so the delivery details are not lost.
+<!-- shop-only:end -->
 
 ## Email delivery
 
@@ -265,4 +314,5 @@ Sign in with a backup code. Without one, after checking who is asking, run in th
 
 Sessions end after 30 idle minutes (one day at most). Five wrong passwords pause an account for a short time. A browser that already signed in to it is
 not paused.
-Outside development, admins must turn on two-factor login to use admin features.
+Outside development, admins and staff must turn on two-factor login (`REQUIRE_ADMIN_2FA`). Until then they are
+treated as customers.

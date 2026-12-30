@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { audit } from '../common/audit';
+import { audit } from '../../common/audit';
 import { imageType } from './image-type';
-import type { Page } from '../common/page';
-import { PrismaService } from '../database/prisma.service';
+import { type Page, pageQuery, toPage } from '../../common/page';
+import { PrismaService } from '../../database/prisma.service';
 import type { ItemEdit, ItemInput } from './item.dto';
 
 const maxImageBytes = 2 * 1024 * 1024;
@@ -17,15 +17,9 @@ const present = <T extends { image: { updatedAt: Date } | null }>({ image, ...it
 export class ItemsService {
   constructor(private db: PrismaService) {}
 
-  async list({ page, limit }: Page) {
-    // Read one extra row to know whether there is a next page
-    const rows = await this.db.item.findMany({
-      orderBy: { id: 'asc' },
-      skip: (page - 1) * limit,
-      take: limit + 1,
-      include: withImage,
-    });
-    return { items: rows.slice(0, limit).map(present), hasMore: rows.length > limit };
+  async list(page: Page) {
+    const rows = await this.db.item.findMany({ ...pageQuery(page, 'asc', {}), include: withImage });
+    return toPage(rows.map(present), page);
   }
 
   async get(id: number) {
@@ -43,8 +37,10 @@ export class ItemsService {
   setImage(actorId: number, id: number, base64: string) {
     const data = Buffer.from(base64, 'base64');
     const type = imageType(data);
-    if (!type) throw new BadRequestException('Use a JPEG, PNG or WebP picture');
-    if (data.length > maxImageBytes) throw new BadRequestException('The picture is larger than 2 MB');
+    if (!type)
+      throw new BadRequestException({ code: 'WRONG_PICTURE_TYPE', message: 'Use a JPEG, PNG or WebP picture' });
+    if (data.length > maxImageBytes)
+      throw new BadRequestException({ code: 'PICTURE_TOO_LARGE', message: 'The picture is larger than 2 MB' });
     return this.db.$transaction(async (tx) => {
       if (!(await tx.item.findUnique({ where: { id } }))) throw new NotFoundException();
       await tx.itemImage.upsert({ where: { itemId: id }, create: { itemId: id, type, data }, update: { type, data } });
@@ -78,7 +74,11 @@ export class ItemsService {
         where: { id, version },
         data: { ...data, version: { increment: 1 } },
       });
-      if (!count) throw new ConflictException('Item was changed or deleted. Reload and try again.');
+      if (!count)
+        throw new ConflictException({
+          code: 'ITEM_CHANGED',
+          message: 'Item was changed or deleted. Reload and try again.',
+        });
       await audit(tx, 'item.updated', actorId, id);
       return present(await tx.item.findUniqueOrThrow({ where: { id }, include: withImage }));
     });
@@ -89,7 +89,10 @@ export class ItemsService {
       const { count } = await tx.item.deleteMany({ where: { id, version } });
       if (!count) {
         if (!(await tx.item.findUnique({ where: { id } }))) throw new NotFoundException();
-        throw new ConflictException('Item was changed or deleted. Reload and try again.');
+        throw new ConflictException({
+          code: 'ITEM_CHANGED',
+          message: 'Item was changed or deleted. Reload and try again.',
+        });
       }
       await audit(tx, 'item.deleted', actorId, id);
       return { ok: true };

@@ -13,9 +13,10 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { CurrentUser, Public, Roles } from '../auth/auth.guard';
-import { Page } from '../common/page';
-import { IdParam, ImageInput, ItemEdit, ItemInput, ItemVersion } from './item.dto';
+import { CurrentUser, Public, Roles } from '../../auth/auth.guard';
+import { IdParam } from '../../common/id';
+import { Page } from '../../common/page';
+import { ImageInput, ItemEdit, ItemInput, ItemVersion } from './item.dto';
 import { ItemsService } from './items.service';
 
 // Routes and who may use them. Database code is in items.service.ts

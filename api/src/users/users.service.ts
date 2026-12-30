@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { lockAdmins, requireAnAdmin } from '../common/admins';
 import { audit } from '../common/audit';
-import type { Page } from '../common/page';
+import { type Page, pageQuery, toPage } from '../common/page';
 import { PrismaService } from '../database/prisma.service';
 import type { UserEdit } from './user.dto';
 
@@ -14,37 +14,29 @@ export class UsersService {
 
   constructor(private db: PrismaService) {}
 
-  async list({ page, limit }: Page) {
-    const rows = await this.db.user.findMany({
-      select: fields,
-      orderBy: { id: 'asc' },
-      skip: (page - 1) * limit,
-      take: limit + 1,
-    });
-    return { items: rows.slice(0, limit), hasMore: rows.length > limit };
+  async list(page: Page) {
+    return toPage(await this.db.user.findMany({ ...pageQuery(page, 'asc', {}), select: fields }), page);
   }
 
   // Newest first
-  async auditLog({ page, limit }: Page) {
-    const rows = await this.db.auditLog.findMany({
-      orderBy: { id: 'desc' },
-      skip: (page - 1) * limit,
-      take: limit + 1,
-    });
+  async auditLog(page: Page) {
+    const { items: rows, hasMore } = toPage(await this.db.auditLog.findMany(pageQuery(page, 'desc', {})), page);
     const actors = await this.db.user.findMany({
       where: { id: { in: rows.map((entry) => entry.actorId) } },
       select: { id: true, email: true },
     });
     const emails = new Map(actors.map((user) => [user.id, user.email]));
-    const items = rows.slice(0, limit).map((entry) => ({ ...entry, actorEmail: emails.get(entry.actorId) ?? null }));
-    return { items, hasMore: rows.length > limit };
+    const items = rows.map((entry) => ({ ...entry, actorEmail: emails.get(entry.actorId) ?? null }));
+    return { items, hasMore };
   }
 
   async update(adminId: number, id: number, { role, disabled }: UserEdit) {
     // Stops an admin from locking themselves out
-    if (id === adminId) throw new BadRequestException('You cannot change your own account here');
+    if (id === adminId)
+      throw new BadRequestException({ code: 'OWN_ACCOUNT', message: 'You cannot change your own account here' });
     const target = await this.db.user.findUnique({ where: { id }, select: { email: true } });
-    if (target?.email.endsWith('@deleted.invalid')) throw new BadRequestException('This account was deleted');
+    if (target?.email.endsWith('@deleted.invalid'))
+      throw new BadRequestException({ code: 'ACCOUNT_DELETED', message: 'This account was deleted' });
     // The change and its audit entry are saved together, or not at all
     const user = await this.db.$transaction(async (tx) => {
       await lockAdmins(tx);

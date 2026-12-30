@@ -1,7 +1,8 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
-import { CurrentUser, Roles } from '../auth/auth.guard';
-import { Page } from '../common/page';
-import { OrderId, OrderInput, OrderStatusInput } from './order.dto';
+import { CurrentUser, Roles } from '../../auth/auth.guard';
+import { IdParam } from '../../common/id';
+import { Page } from '../../common/page';
+import { OrderInput, OrderStatusInput } from './order.dto';
 import { OrdersService } from './orders.service';
 
 type SignedIn = { user: CurrentUser };
@@ -22,7 +23,7 @@ export class OrdersController {
   }
 
   @Get(':id')
-  get(@Req() { user }: SignedIn, @Param() { id }: OrderId) {
+  get(@Req() { user }: SignedIn, @Param() { id }: IdParam) {
     return this.orders.get(user, id);
   }
 
@@ -33,13 +34,13 @@ export class OrdersController {
 
   @Post(':id/cancel')
   @HttpCode(200)
-  cancel(@Req() { user }: SignedIn, @Param() { id }: OrderId) {
+  cancel(@Req() { user }: SignedIn, @Param() { id }: IdParam) {
     return this.orders.cancelOwn(user, id);
   }
 
   @Patch(':id')
   @Roles('ADMIN', 'STAFF')
-  setStatus(@Req() { user }: SignedIn, @Param() { id }: OrderId, @Body() { status }: OrderStatusInput) {
+  setStatus(@Req() { user }: SignedIn, @Param() { id }: IdParam, @Body() { status }: OrderStatusInput) {
     return this.orders.setStatus(user, id, status);
   }
 }

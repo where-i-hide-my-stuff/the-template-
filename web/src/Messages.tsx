@@ -7,7 +7,7 @@ type Message = { id: number; name: string; email: string; message: string; creat
 // What people sent with the contact form, newest first. For staff
 export function Messages() {
   const [error, setError] = useState('');
-  const { items, hasMore, page, setPage, reload } = usePages<Message>('contact', setError);
+  const { items, hasMore, page, next, previous, reload } = usePages<Message>('contact', setError);
 
   async function remove({ id, name }: Message) {
     if (!confirm(`Delete the message from ${name}?`)) return;
@@ -38,8 +38,7 @@ export function Messages() {
           </li>
         ))}
       </ul>
-      {page > 1 && <button onClick={() => setPage(page - 1)}>Previous</button>}{' '}
-      {hasMore && <button onClick={() => setPage(page + 1)}>Next</button>}
+      {page > 1 && <button onClick={previous}>Previous</button>} {hasMore && <button onClick={next}>Next</button>}
       {error && <p role="alert">{error}</p>}
     </section>
   );

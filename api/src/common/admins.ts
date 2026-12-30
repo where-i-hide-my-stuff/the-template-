@@ -7,5 +7,5 @@ export const lockAdmins = (tx: Prisma.TransactionClient) => tx.$executeRaw`SELEC
 // Call after the change, inside the same transaction: throwing undoes it
 export async function requireAnAdmin(tx: Prisma.TransactionClient) {
   const admins = await tx.user.count({ where: { role: 'ADMIN', disabled: false } });
-  if (!admins) throw new BadRequestException('At least one active admin is needed');
+  if (!admins) throw new BadRequestException({ code: 'LAST_ADMIN', message: 'At least one active admin is needed' });
 }

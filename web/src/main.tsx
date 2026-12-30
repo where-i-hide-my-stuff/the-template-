@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { api, signedOut, User } from './api';
 import { useBusy } from './useBusy';
 import { Dashboard } from './Dashboard';
-import { Items } from './Items';
+import { Items } from './shop/Items'; // shop-only
 import { EmailLink } from './EmailLink';
 import { Contact } from './Contact';
 import { CrashScreen } from './CrashScreen';
@@ -48,8 +48,10 @@ function App() {
       setNotice('');
       try {
         if (action === 'register') {
-          await api('auth/register', 'POST', body);
-          setNotice('Check your email to finish creating your account.');
+          const { confirmEmail } = await api<{ confirmEmail: boolean }>('auth/register', 'POST', body);
+          setNotice(
+            confirmEmail ? 'Check your email to finish creating your account.' : 'You can now sign in with this email.',
+          );
         } else {
           await api('auth/login', 'POST', body);
           await loadUser();
@@ -106,7 +108,7 @@ function App() {
   return (
     <main>
       <h1>{brand.name}</h1>
-      <h2>Sign in to order</h2>
+      <h2>Sign in</h2>
       <form onSubmit={submit}>
         <input name="email" type="email" aria-label="Email" placeholder="Email" required />
         <input
@@ -130,7 +132,9 @@ function App() {
       </form>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
+      {/* shop-only:start */}
       <Items canEdit={false} />
+      {/* shop-only:end */}
       <Contact />
     </main>
   );

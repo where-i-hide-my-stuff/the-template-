@@ -8,11 +8,11 @@ export function useRequestLanguage(req: Request, _: Response, next: NextFunction
   language.run(req.headers['accept-language']?.startsWith('ar') ? 'ar' : 'en', next);
 }
 
-// Made once, so a wrong CURRENCY stops the app at start and not at the first order
-const price = new Intl.NumberFormat('en', { style: 'currency', currency: process.env.CURRENCY || 'USD' });
-export const money = (cents: number) => price.format(cents / 100);
+// The visitor's language, or the one given. A feature keeps its own texts next to its code and picks them with this
+export const inLanguage = <T>(english: T, arabic: T, chosen = language.getStore()) =>
+  chosen === 'ar' ? arabic : english;
 
-type Mail = [subject: string, text: string];
+export type Mail = [subject: string, text: string];
 
 const en = {
   verify: (link: string): Mail => [
@@ -30,14 +30,6 @@ const en = {
     'Your email is being changed',
     'Someone asked to move your account to another address. If it was not you, change your password now.',
   ],
-  orderReceived: (id: number, total: string): Mail => [
-    `We received your order #${id}`,
-    `Thank you. Your order #${id} is ${total}. We will contact you about delivery.`,
-  ],
-  newOrder: (id: number, total: string, site: string): Mail => [
-    `New order #${id}`,
-    `A new order for ${total} is waiting.\n${site}`,
-  ],
   contact: (name: string, email: string, message: string): Mail => [
     'New contact message',
     `From: ${name} <${email}>\n\n${message}`,
@@ -54,12 +46,7 @@ const ar: typeof en = {
     'يجري تغيير بريدك الإلكتروني',
     'طلب شخص ما نقل حسابك إلى عنوان آخر. إن لم تكن أنت، غيّر كلمة المرور الآن.',
   ],
-  orderReceived: (id, total) => [
-    `استلمنا طلبك رقم ${id}`,
-    `شكرًا لك. قيمة طلبك رقم ${id} هي ${total}. سنتواصل معك بخصوص التوصيل.`,
-  ],
-  newOrder: (id, total, site) => [`طلب جديد رقم ${id}`, `هناك طلب جديد بقيمة ${total}.\n${site}`],
   contact: (name, email, message) => ['رسالة جديدة من الموقع', `من: ${name} <${email}>\n\n${message}`],
 };
 
-export const texts = (chosen: string | undefined = language.getStore()) => (chosen === 'ar' ? ar : en);
+export const texts = (chosen?: string) => inLanguage(en, ar, chosen);

@@ -3,10 +3,10 @@ import { User } from './api';
 import { Account } from './Account';
 import { AuditLog } from './AuditLog';
 import { Contact } from './Contact';
-import { Items } from './Items';
 import { Messages } from './Messages';
-import { Orders } from './Orders';
 import { Password } from './Password';
+import { Items } from './shop/Items'; // shop-only
+import { Orders } from './shop/Orders'; // shop-only
 import { Users } from './Users';
 import { brand } from './brand';
 
@@ -24,9 +24,12 @@ export function Dashboard({ user, error, onSignOut, reloadUser }: Props) {
   const role = user.needsTwoFactor ? 'CUSTOMER' : user.role;
   const staff = role !== 'CUSTOMER';
   const pages = [
+    // shop-only:start
     // The key reloads the list when the role changes
     { id: 'items', title: staff ? 'Items' : 'Shop', content: <Items key={role} canEdit={staff} /> },
     { id: 'orders', title: 'Orders', content: <Orders key={role} isStaff={staff} /> },
+    // shop-only:end
+    // Add the page of a new feature here
     staff
       ? { id: 'messages', title: 'Messages', content: <Messages /> }
       : { id: 'contact', title: 'Contact', content: <Contact /> },
@@ -76,7 +79,7 @@ export function Dashboard({ user, error, onSignOut, reloadUser }: Props) {
       {error && <p role="alert">{error}</p>}
       {user.needsTwoFactor && (
         <p>
-          Admin features are locked until you <a href="#/account">turn on two-factor login</a>.
+          Staff features are locked until you <a href="#/account">turn on two-factor login</a>.
         </p>
       )}
       {/* Hidden, not removed: typed text and one-time backup codes survive a change of tab */}

@@ -7,6 +7,7 @@ import { AccountService } from './account.service';
 import { cookie } from './session';
 import { Public } from './auth.guard';
 import { AuthService } from './auth.service';
+import { NotEasy } from './easy-password';
 
 // Backup codes have 20 characters, or 10 when an earlier version gave them out
 const codeFormat = /^(\d{6}|[a-f0-9]{10}|[a-f0-9]{20})$/;
@@ -28,6 +29,12 @@ class Credentials {
   @Matches(codeFormat, { message: 'Enter a 6-digit code or a backup code' })
   @ApiPropertyOptional()
   code?: string;
+}
+
+// Only for new passwords: people who already have an easy one can still sign in and change it
+class Registration extends Credentials {
+  @NotEasy()
+  declare password: string;
 }
 
 class PasswordOnly {
@@ -59,6 +66,7 @@ class PasswordChange {
 
   @MinLength(8)
   @NotTooLong()
+  @NotEasy()
   @ApiProperty()
   newPassword: string;
 }
@@ -89,6 +97,7 @@ class Reset {
 
   @MinLength(8)
   @NotTooLong()
+  @NotEasy()
   @ApiProperty()
   newPassword: string;
 }
@@ -111,9 +120,8 @@ export class AuthController {
   @Public()
   @Post('register')
   @perMinute(10)
-  async register(@Body() { email, password }: Credentials) {
-    await this.auth.register(email, password);
-    return { ok: true };
+  register(@Body() { email, password }: Registration) {
+    return this.auth.register(email, password);
   }
 
   @Public()

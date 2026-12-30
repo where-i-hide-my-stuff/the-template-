@@ -1,7 +1,8 @@
 import { Body, Controller, Get, Param, Patch, Query, Req } from '@nestjs/common';
 import { Roles } from '../auth/auth.guard';
 import { Page } from '../common/page';
-import { UserEdit, UserId } from './user.dto';
+import { UserEdit } from './user.dto';
+import { IdParam } from '../common/id';
 import { UsersService } from './users.service';
 
 // The whole controller is for admins only
@@ -21,7 +22,7 @@ export class UsersController {
   }
 
   @Patch(':id')
-  update(@Req() req: { user: { id: number } }, @Param() { id }: UserId, @Body() changes: UserEdit) {
+  update(@Req() req: { user: { id: number } }, @Param() { id }: IdParam, @Body() changes: UserEdit) {
     return this.users.update(req.user.id, id, changes);
   }
 }

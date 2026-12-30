@@ -28,7 +28,7 @@ form {
 input,
 select,
 button {
-  min-height: 2.75rem;
+  min-height: 3rem;
   padding: 0.5rem 0.75rem;
   border-radius: var(--radius);
   font: inherit;
@@ -46,6 +46,23 @@ button {
   color: var(--on-brand);
   cursor: pointer;
 }
+/* Less important than the main button */
+button.quiet {
+  border: 1px solid;
+  background: transparent;
+  color: var(--brand);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* shop-only:start */
+.order-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem auto;
+  gap: 0.5rem;
+}
+/* shop-only:end */
 li {
   padding: 0.5rem;
   margin-bottom: 0.5rem;
@@ -110,7 +127,9 @@ nav {
   border-bottom: 2px solid var(--surface);
 }
 nav a {
-  padding: 0.5rem 0;
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
   text-decoration: none;
 }
 nav a[aria-current] {
@@ -133,6 +152,15 @@ summary {
 }
 /* All five tabs fit on one line on a small phone */
 @media (max-width: 30rem) {
+  /* shop-only:start */
+  /* The whole product name and price can be read */
+  .order-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .order-row select {
+    grid-column: 1 / -1;
+  }
+  /* shop-only:end */
   nav {
     gap: 0.75rem;
     font-size: 0.9rem;

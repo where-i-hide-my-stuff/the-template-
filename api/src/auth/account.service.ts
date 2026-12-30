@@ -3,6 +3,7 @@ import { compare, hash } from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { lockAdmins, requireAnAdmin } from '../common/admins';
 import { audit } from '../common/audit';
+import { Features } from '../common/features';
 import { PrismaService } from '../database/prisma.service';
 import { open, seal } from './secret-box';
 import { matchStep, newSecret } from './totp';
@@ -12,11 +13,15 @@ const sha256 = (value: string) => createHash('sha256').update(value).digest('hex
 // Two-factor login, data export and account deletion
 @Injectable()
 export class AccountService {
-  constructor(private db: PrismaService) {}
+  constructor(
+    private db: PrismaService,
+    private features: Features,
+  ) {}
 
   private async confirm(id: number, password: string) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id } });
-    if (!(await compare(password, user.password))) throw new BadRequestException('Password is incorrect');
+    if (!(await compare(password, user.password)))
+      throw new BadRequestException({ code: 'WRONG_PASSWORD', message: 'Password is incorrect' });
     return user;
   }
 
@@ -42,7 +47,8 @@ export class AccountService {
 
   async setup(id: number, password: string) {
     const user = await this.confirm(id, password);
-    if (user.totpEnabled) throw new BadRequestException('Two-factor login is already on');
+    if (user.totpEnabled)
+      throw new BadRequestException({ code: 'TWO_FACTOR_ALREADY_ON', message: 'Two-factor login is already on' });
     const secret = newSecret();
     await this.db.user.update({ where: { id }, data: { totpSecret: seal(secret) } });
     return { secret };
@@ -50,8 +56,9 @@ export class AccountService {
 
   async enable(id: number, code: string) {
     const user = await this.db.user.findUniqueOrThrow({ where: { id } });
-    if (user.totpEnabled) throw new BadRequestException('Two-factor login is already on');
-    if (!(await this.useCode(user, code))) throw new BadRequestException('Wrong code');
+    if (user.totpEnabled)
+      throw new BadRequestException({ code: 'TWO_FACTOR_ALREADY_ON', message: 'Two-factor login is already on' });
+    if (!(await this.useCode(user, code))) throw new BadRequestException({ code: 'WRONG_CODE', message: 'Wrong code' });
     // Long enough that a leaked database does not let anyone guess them
     const codes = Array.from({ length: 8 }, () => randomBytes(10).toString('hex'));
     await this.db.user.update({ where: { id }, data: { totpEnabled: true, backupCodes: codes.map(sha256) } });
@@ -61,7 +68,7 @@ export class AccountService {
 
   async disable(id: number, password: string, code: string) {
     const user = await this.confirm(id, password);
-    if (!(await this.useCode(user, code))) throw new BadRequestException('Wrong code');
+    if (!(await this.useCode(user, code))) throw new BadRequestException({ code: 'WRONG_CODE', message: 'Wrong code' });
     await this.db.user.update({ where: { id }, data: { totpEnabled: false, totpSecret: null, backupCodes: [] } });
     await audit(this.db, '2fa.disabled', id);
   }
@@ -71,36 +78,23 @@ export class AccountService {
       where: { id },
       select: { email: true, role: true, createdAt: true, emailVerified: true },
     });
-    const orders = await this.db.order.findMany({ where: { userId: id }, include: { lines: true } });
     const activity = await this.db.auditLog.findMany({
       where: { actorId: id },
       select: { action: true, createdAt: true },
       orderBy: { id: 'asc' },
     });
-    // Only a confirmed address proves that the messages are theirs
-    const messages = account.emailVerified
-      ? await this.db.contactMessage.findMany({ where: { email: { equals: account.email, mode: 'insensitive' } } })
-      : [];
-    return { account, orders, activity, messages };
+    const parts = await Promise.all(this.features.personalData.map((data) => data.read({ id, ...account })));
+    return Object.assign({ account, activity }, ...parts) as object;
   }
 
-  // Personal data is erased. The row stays, so order records remain complete.
+  // Personal data is erased. The row stays, so records such as orders remain complete.
   async remove(id: number, password: string) {
     const user = await this.confirm(id, password);
     const unusable = await hash(randomBytes(32).toString('hex'), 12);
     await this.db.$transaction(async (tx) => {
       await lockAdmins(tx);
-      // An open order still needs the name, phone and address
-      const openOrders = await tx.order.count({ where: { userId: id, status: { in: ['NEW', 'PAID'] } } });
-      if (openOrders) throw new BadRequestException('You have open orders. Cancel them or wait for delivery first.');
-      if (user.emailVerified) {
-        await tx.contactMessage.deleteMany({ where: { email: { equals: user.email, mode: 'insensitive' } } });
-      }
+      for (const data of this.features.personalData) await data.erase(tx, user);
       await tx.authToken.deleteMany({ where: { userId: id } });
-      await tx.order.updateMany({
-        where: { userId: id },
-        data: { customerName: null, phone: null, address: null, note: null, paymentReference: null },
-      });
       await tx.user.update({
         where: { id },
         data: {

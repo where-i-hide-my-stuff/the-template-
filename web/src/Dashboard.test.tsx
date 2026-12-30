@@ -17,11 +17,10 @@ test('one tab shows at a time, and typed text survives a change of tab', async (
     fireEvent.click(screen.getByRole('link', { name }));
     await vi.waitFor(() => expect(screen.getByRole('link', { name }).getAttribute('aria-current')).toBe('page'));
   };
-  expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Users' })).toBeNull();
   await open('Contact');
   fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Half written' } });
-  await open('Shop');
+  await open('Account');
   expect(screen.queryByRole('textbox', { name: 'Message' })).toBeNull();
   await open('Contact');
   expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Message' }).value).toBe('Half written');

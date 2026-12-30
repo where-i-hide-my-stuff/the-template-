@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { maxPriceCents } from '../common/money';
+import { maxPriceCents } from '../money';
 import { IsBase64, IsInt, IsString, Max, MaxLength, Min, MinLength, NotContains } from 'class-validator';
 
 export class ItemInput {
@@ -41,14 +41,4 @@ export class ImageInput {
   @MaxLength(2_800_000)
   @ApiProperty({ description: 'JPEG, PNG or WebP as base64, up to 2 MB' })
   data: string;
-}
-
-export class IdParam {
-  // Larger numbers do not fit in the database column
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(2147483647)
-  @ApiProperty()
-  id: number;
 }

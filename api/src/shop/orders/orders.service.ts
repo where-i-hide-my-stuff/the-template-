@@ -1,11 +1,12 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { OrderStatus, Prisma } from '@prisma/client';
-import { audit } from '../common/audit';
-import type { CurrentUser } from '../auth/auth.guard';
-import type { Page } from '../common/page';
-import { PrismaService } from '../database/prisma.service';
-import { MailService } from '../mail/mail.service';
-import { money, texts } from '../mail/texts';
+import { audit } from '../../common/audit';
+import type { CurrentUser } from '../../auth/auth.guard';
+import { type Page, pageQuery, toPage } from '../../common/page';
+import { PrismaService } from '../../database/prisma.service';
+import { MailService } from '../../mail/mail.service';
+import { money } from '../money';
+import { texts } from '../texts';
 import type { OrderInput } from './order.dto';
 import { orderTotal } from './order.total';
 
@@ -19,15 +20,9 @@ export class OrdersService {
     private mail: MailService,
   ) {}
 
-  async list(user: CurrentUser, { page, limit }: Page) {
-    const rows = await this.db.order.findMany({
-      where: visibleTo(user),
-      include: { lines: true },
-      orderBy: { id: 'desc' },
-      skip: (page - 1) * limit,
-      take: limit + 1,
-    });
-    return { items: rows.slice(0, limit), hasMore: rows.length > limit };
+  async list(user: CurrentUser, page: Page) {
+    const query = pageQuery(page, 'desc', visibleTo(user));
+    return toPage(await this.db.order.findMany({ ...query, include: { lines: true } }), page);
   }
 
   async get(user: CurrentUser, id: number) {
@@ -41,7 +36,10 @@ export class OrdersService {
     const repeat = await this.findRepeat(user, input);
     if (repeat) return repeat;
     if (input.paymentMethod === 'TRANSFER' && !process.env.PAYMENT_TRANSFER_INSTRUCTIONS) {
-      throw new BadRequestException('Payment by transfer is not available');
+      throw new BadRequestException({
+        code: 'TRANSFER_NOT_AVAILABLE',
+        message: 'Payment by transfer is not available',
+      });
     }
     try {
       const order = await this.save(user, input);
@@ -78,7 +76,11 @@ export class OrdersService {
       fields.every((field) => (order[field] ?? '') === (input[field] ?? '')) &&
       order.lines.length === lines.length &&
       lines.every((line) => order.lines.some((l) => l.itemId === line.itemId && l.quantity === line.quantity));
-    if (!same) throw new ConflictException('This request id was already used for a different order');
+    if (!same)
+      throw new ConflictException({
+        code: 'REQUEST_ID_USED',
+        message: 'This request id was already used for a different order',
+      });
     return order;
   }
 
@@ -88,11 +90,12 @@ export class OrdersService {
       const items = await tx.item.findMany({ where: { id: { in: lines.map((line) => line.itemId) } } });
       const data = lines.map(({ itemId, quantity }) => {
         const item = items.find((found) => found.id === itemId);
-        if (!item) throw new BadRequestException(`Item ${itemId} does not exist`);
+        if (!item) throw new BadRequestException({ code: 'ITEM_NOT_FOUND', message: `Item ${itemId} does not exist` });
         return { itemId, quantity, name: item.name, priceCents: Number(item.priceCents) };
       });
       const totalCents = orderTotal(data);
-      if (!Number.isSafeInteger(totalCents)) throw new BadRequestException('The order total is too large');
+      if (!Number.isSafeInteger(totalCents))
+        throw new BadRequestException({ code: 'TOTAL_TOO_LARGE', message: 'The order total is too large' });
       return tx.order.create({
         data: { ...details, userId: user.id, totalCents, lines: { create: data } },
         include: { lines: true },
@@ -110,7 +113,7 @@ export class OrdersService {
       if (!count) {
         const mine = await tx.order.findFirst({ where: { id, userId: user.id } });
         if (!mine) throw new NotFoundException();
-        throw new ConflictException('Only a new order can be cancelled');
+        throw new ConflictException({ code: 'ORDER_NOT_NEW', message: 'Only a new order can be cancelled' });
       }
       await audit(tx, 'order.status=CANCELLED', user.id, id);
     });
@@ -129,7 +132,11 @@ export class OrdersService {
     }[status];
     await this.db.$transaction(async (tx) => {
       const { count } = await tx.order.updateMany({ where: { id, ...allowed }, data: { status } });
-      if (!count) throw new ConflictException('The order cannot be changed to this status');
+      if (!count)
+        throw new ConflictException({
+          code: 'WRONG_ORDER_STATUS',
+          message: 'The order cannot be changed to this status',
+        });
       await audit(tx, `order.status=${status}`, user.id, id);
     });
     return this.get(user, id);
