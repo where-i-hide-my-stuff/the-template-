@@ -140,10 +140,7 @@ Database port: ${port}. The password of the first admin is in .env, after ADMIN_
 
 Next:
   cd "${target}"
-  npm ci
-  npm run db:up
-  npm run db:setup
-  npm run dev`);
+  npm run up`);
 }
 
 main().catch((error) => stop(`${error.message}\nThe new folder is not complete: ${target}`));

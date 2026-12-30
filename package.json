@@ -6,6 +6,7 @@
     "web"
   ],
   "scripts": {
+    "up": "node scripts/up.js",
     "dev": "concurrently \"npm run dev -w api\" \"npm run dev -w web\"",
     "build": "npm run build -w api && npm run build -w web",
     "db:up": "docker compose up -d",

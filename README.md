@@ -16,22 +16,21 @@ Needs Node 22.18 or newer, Git and Docker. In this folder:
 Leave out `--no-shop` for a business that sells things: then items and orders are included.
 
 This makes a new folder with its own name, secrets, admin password and database port. It prints the next
-steps. This template is not changed. In the new `.env`, set `ADMIN_EMAIL` to your own address before `npm run db:setup`.
+step. This template is not changed. In the new `.env`, set `ADMIN_EMAIL` to your own address before the first `npm run up`.
 <!-- template-only:end -->
 
 ## Getting started
 
 Needs Node 22 or newer and Docker.
 
-    npm ci
-    copy .env.example .env      (Linux/macOS: cp)
+    npm run up
 
-In `.env`, set `JWT_SECRET` (32+ random characters), `ADMIN_EMAIL` and
-`ADMIN_PASSWORD` (12+ characters).
+This one command makes `.env` with new secrets, installs the packages, starts the database, updates its tables,
+makes the first admin and runs the website. Steps already done are skipped, and data is never deleted.
+The admin's email and password are in `.env`. To use your own address, copy `.env.example` to `.env` and
+fill it in first. After an update that changes packages, run `npm ci` before it.
 
-    npm run db:up
-    npm run db:setup
-    npm run dev
+Step by step it is: `npm ci`, `npm run db:up`, `npm run db:setup`, `npm run dev`.
 
 Open http://localhost:5173. If the database port is taken, change it in both
 `docker-compose.yml` and `DATABASE_URL`.
@@ -265,17 +264,17 @@ caching and background jobs, passkeys.
 
 ## Staging and deployment
 
-After all checks pass on `main`, CI publishes a Docker image to GitHub's registry (`ghcr.io`),
-tagged with the commit and `staging`. To deploy it automatically:
+No Docker image is stored on GitHub. The host makes the app from the code, with the `Dockerfile` or the
+commands under "Production". Database migrations run when the `Dockerfile` version starts.
 
-1. On your host, create a staging app that runs the `:staging` image, with its own database and secrets.
+1. On your host, create a staging app from this repository, with its own database and secrets.
+   Turn off the host's own automatic deploys, so only tested code goes out.
 2. In the GitHub repository, add the host's deploy hook as the secret `STAGING_DEPLOY_HOOK`.
-3. For production, make a second app that runs the `:production` image, and add `PRODUCTION_DEPLOY_HOOK`.
+   CI calls it after all checks pass on `main`.
+3. For production, make a second app without automatic deploys. After testing on staging, deploy the same
+   commit from the host's own page.
 
-To release, open Actions, choose "Deploy to production" and give the commit you tested on staging.
-The same image is deployed; it is not built again. Database migrations run when it starts.
-
-To go back, run it again with the older commit. This brings back the code only, not the database.
+To go back, deploy the older commit. This brings back the code only, not the database.
 
 ## Going back after a bad update
 
