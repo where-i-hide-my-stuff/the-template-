@@ -1,6 +1,5 @@
 dist
 node_modules
-api/generated
 backups
 package-lock.json
 *.md

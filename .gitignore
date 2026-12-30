@@ -1,5 +1,22 @@
+# Installed packages and built files: made again by npm ci and npm run build
 node_modules
 dist
+*.tsbuildinfo
+
+# Secrets. Only the example is shared
 .env
-api/generated
+.env.*
+!.env.example
+
+# Customer data
 backups
+*.dump
+
+# Logs
+*.log
+
+# Files of the computer or the editor
+.DS_Store
+Thumbs.db
+.idea
+.vscode
